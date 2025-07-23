@@ -19,6 +19,8 @@ import { auth, db } from "@/lib/firebase/firebase";
 import { doc, setDoc, getDoc, deleteDoc } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
+import { useAuth } from "@/context/AuthContext";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const optionalLinksConfig = [
   { id: "referral", emoji: "👉", text: "Refer a Friend, Get a Free Month!", defaultUrl: "https://agentfire.com/referral-program/", isCustom: false },
@@ -105,6 +107,8 @@ export default function SignatureGenerator() {
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [hasSavedSignature, setHasSavedSignature] = useState(false);
+  const { user, loading: authLoading } = useAuth();
+  const [isFormLoading, setIsFormLoading] = useState(true);
 
   const { register, control, watch, formState: { errors }, trigger, setValue, reset } = useForm<SignatureFormData>({
     resolver: zodResolver(schema),
@@ -126,23 +130,45 @@ export default function SignatureGenerator() {
   const formData = watch();
   const photoUrl = watch("photoUrl");
 
-  const user = auth.currentUser;
-
   useEffect(() => {
+    if (authLoading) return; // Wait until Firebase auth state is resolved
+    
+    setIsFormLoading(true);
     if (user) {
       const fetchSignature = async () => {
-        const docRef = doc(db, "signatures", user.uid);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          const data = docSnap.data() as SignatureFormData;
-          reset(data);
-          setProfilePhoto(data.photoUrl);
-          setHasSavedSignature(true);
+        try {
+          const docRef = doc(db, "signatures", user.uid);
+          const docSnap = await getDoc(docRef);
+          if (docSnap.exists()) {
+            const data = docSnap.data() as SignatureFormData;
+            reset(data);
+            setProfilePhoto(data.photoUrl);
+            setHasSavedSignature(true);
+          } else {
+             // If no saved signature, use display name and default photo from Google
+            setValue('fullName', user.displayName || '');
+            if (user.photoURL) {
+              setProfilePhoto(user.photoURL);
+              setValue('photoUrl', user.photoURL);
+            }
+          }
+        } catch (error) {
+           console.error("Error fetching signature:", error);
+           toast({
+              variant: "destructive",
+              title: "Loading Failed",
+              description: "Could not load your saved signature.",
+           });
+        } finally {
+            setIsFormLoading(false);
         }
       };
       fetchSignature();
+    } else {
+        setIsFormLoading(false);
     }
-  }, [user, reset]);
+  }, [user, authLoading, reset, setValue, toast]);
+
 
   useEffect(() => {
     if (photoUrl) {
@@ -216,8 +242,15 @@ export default function SignatureGenerator() {
     setIsDeleting(true);
     try {
         await deleteDoc(doc(db, "signatures", user.uid));
-        reset();
-        setProfilePhoto(null);
+        reset(); // Reset form to default values
+        // Set default name from user profile after deleting
+        if (user.displayName) setValue('fullName', user.displayName);
+        if (user.photoURL) {
+            setProfilePhoto(user.photoURL);
+            setValue('photoUrl', user.photoURL);
+        } else {
+            setProfilePhoto(null);
+        }
         setHasSavedSignature(false);
         toast({
             title: "Signature Deleted",
@@ -297,6 +330,19 @@ export default function SignatureGenerator() {
     </div>
   ), [formData, profilePhoto]);
 
+  if (isFormLoading) {
+      return (
+           <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+                <div className="lg:col-span-2 space-y-6">
+                    <Card><CardHeader><Skeleton className="h-8 w-48" /></CardHeader><CardContent><div className="space-y-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-24 w-full" /></div></CardContent></Card>
+                    <Card><CardHeader><Skeleton className="h-8 w-48" /></CardHeader><CardContent><div className="space-y-4"><Skeleton className="h-6 w-full" /><Skeleton className="h-6 w-full" /><Skeleton className="h-6 w-full" /></div></CardContent></Card>
+                </div>
+                 <div className="lg:col-span-3 space-y-6">
+                    <Card><CardHeader><Skeleton className="h-8 w-48" /></CardHeader><CardContent><Skeleton className="h-48 w-full" /></CardContent></Card>
+                </div>
+            </div>
+      )
+  }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
@@ -447,3 +493,5 @@ export default function SignatureGenerator() {
     </div>
   );
 }
+
+    
