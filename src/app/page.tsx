@@ -8,8 +8,8 @@ export default function Home() {
         <Image 
           src="https://agentfire.com/wp-content/uploads/2024/05/AgentFire-Logo-Horizontal-Color-205x50-1.png" 
           alt="AgentFire Logo" 
-          width={205} 
-          height={50} 
+          width={184} 
+          height={45} 
           className="mb-4"
           priority
         />
