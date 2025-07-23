@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -117,7 +117,7 @@ export default function SignatureGenerator() {
   const [signatures, setSignatures] = useState<StoredSignatureData[]>([]);
   const [selectedSignatureId, setSelectedSignatureId] = useState<string | null>(null);
 
-  const defaultFormValues: SignatureFormData = {
+  const defaultFormValues: SignatureFormData = useMemo(() => ({
       signatureName: "My Signature",
       fullName: user?.displayName || "",
       title: "",
@@ -129,7 +129,7 @@ export default function SignatureGenerator() {
         }
         return acc;
       }, {} as Record<string, any>),
-  }
+  }), [user]);
 
   const { register, control, watch, formState: { errors }, trigger, setValue, reset } = useForm<SignatureFormData>({
     resolver: zodResolver(schema),
@@ -150,9 +150,10 @@ export default function SignatureGenerator() {
       const fetchedSignatures = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as StoredSignatureData));
       setSignatures(fetchedSignatures);
       if (fetchedSignatures.length > 0) {
-        setSelectedSignatureId(fetchedSignatures[0].id);
-        reset(fetchedSignatures[0]);
-        setProfilePhoto(fetchedSignatures[0].photoUrl);
+        const currentSignature = fetchedSignatures[0];
+        setSelectedSignatureId(currentSignature.id);
+        reset(currentSignature);
+        setProfilePhoto(currentSignature.photoUrl);
       } else {
         setSelectedSignatureId(null);
         reset(defaultFormValues);
@@ -174,6 +175,7 @@ export default function SignatureGenerator() {
     if (user) {
       fetchSignatures();
     } else if (!authLoading) {
+      // If auth is done and there's no user, stop loading.
       setIsFormLoading(false);
     }
   }, [user, authLoading, fetchSignatures]);
@@ -242,6 +244,7 @@ export default function SignatureGenerator() {
     const signatureData = watch();
     
     try {
+        let docIdToSelect = selectedSignatureId;
         if (selectedSignatureId) { // Update existing
             const docRef = doc(db, "users", user.uid, "signatures", selectedSignatureId);
             await setDoc(docRef, signatureData, { merge: true });
@@ -252,13 +255,16 @@ export default function SignatureGenerator() {
         } else { // Create new
             const collectionRef = collection(db, "users", user.uid, "signatures");
             const newDocRef = await addDoc(collectionRef, { ...signatureData, createdAt: serverTimestamp() });
-            setSelectedSignatureId(newDocRef.id);
+            docIdToSelect = newDocRef.id;
              toast({
                 title: "Signature Saved!",
                 description: "Your new signature has been saved.",
             });
         }
         await fetchSignatures(); // Refresh the list
+        if (docIdToSelect) {
+            setSelectedSignatureId(docIdToSelect);
+        }
     } catch (error) {
         console.error("Save failed", error);
         toast({
@@ -283,7 +289,8 @@ export default function SignatureGenerator() {
             title: "Signature Deleted",
             description: "Your signature has been removed.",
         });
-        await fetchSignatures(); // Refresh list, will select the next one or reset
+        // After deleting, fetch signatures again. This will reset the form to the first available signature or to the 'new' state.
+        await fetchSignatures(); 
     } catch (error) {
          console.error("Delete failed", error);
         toast({
@@ -571,3 +578,5 @@ export default function SignatureGenerator() {
     </div>
   );
 }
+
+    
