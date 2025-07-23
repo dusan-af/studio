@@ -22,6 +22,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { getSanitizedHtml } from "@/app/actions";
 
 const optionalLinksConfig = [
   { id: "referral", emoji: "👉", text: "Refer a Friend, Get a Free Month!", defaultUrl: "https://agentfire.com/referral-program/", isCustom: false },
@@ -68,8 +69,8 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
               <td style={{ verticalAlign: 'top' }}>
                 <table cellPadding="0" cellSpacing="0" style={{ borderCollapse: 'collapse' }}>
                   <tbody>
-                    <tr><td style={{ fontSize: '19px', fontWeight: 'bold', color: '#222222' }}>{data.fullName || "Your Name"}</td></tr>
-                    <tr><td style={{ fontSize: '16px', color: '#5F5F5F', paddingBottom: '10px', fontWeight: 'bold' }}>{data.title ? `${data.title} // AgentFire.com` : 'Your Title // AgentFire.com'}</td></tr>
+                    <tr><td style={{ fontSize: '21px', fontWeight: 'bold', color: '#222222' }}>{data.fullName || "Your Name"}</td></tr>
+                    <tr><td style={{ fontSize: '17px', color: '#5F5F5F', paddingBottom: '10px', fontWeight: 'normal' }}>{data.title ? `${data.title} // AgentFire.com` : 'Your Title // AgentFire.com'}</td></tr>
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '2px', fontWeight: 'bold' }}>🏆 2025's #1 Rated Real Estate Websites</td></tr>
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px' }}>
                       (#1 on ALL Major Platforms - <a href="https://www.facebook.com/pg/AgentFireSites/reviews/" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Meta</span></a>, <a href="https://goo.gl/TetPGc" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Google</span></a>, <a href="https://www.trustpilot.com/review/agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Trustpilot</span></a>, <a href="https://www.g2.com/products/agentfire-2022-08-16/reviews" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>G2</span></a>)
