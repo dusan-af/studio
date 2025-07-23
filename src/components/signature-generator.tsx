@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
@@ -172,11 +173,10 @@ export default function SignatureGenerator() {
   }, [user, reset, toast, defaultFormValues]);
 
   useEffect(() => {
-    if (user) {
-      fetchSignatures();
+    if (user && !authLoading) {
+        fetchSignatures();
     } else if (!authLoading) {
-      // If auth is done and there's no user, stop loading.
-      setIsFormLoading(false);
+        setIsFormLoading(false);
     }
   }, [user, authLoading, fetchSignatures]);
 
@@ -543,7 +543,7 @@ export default function SignatureGenerator() {
                                     <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                                     <AlertDialogDescription>
                                         This action cannot be undone. This will permanently delete your
-                                        <span className="font-semibold"> {watch('signatureName')}</span> signature.
+                                        <span className="font-semibold"> "{watch('signatureName')}"</span> signature.
                                     </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
