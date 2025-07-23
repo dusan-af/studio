@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'AgentFire Signature Blaze',
+  title: 'Email Signature Generator',
   description: 'A simple, powerful email signature generator for AgentFire team members.',
 };
 
