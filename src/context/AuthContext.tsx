@@ -1,3 +1,4 @@
+
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
@@ -5,7 +6,6 @@ import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth } from '@/lib/firebase/firebase';
 import { useRouter, usePathname } from 'next/navigation';
 import Cookies from 'js-cookie';
-
 
 interface AuthContextType {
   user: User | null;
@@ -28,26 +28,38 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const sessionToken = user ? await user.getIdToken() : null;
       
       if (sessionToken) {
-        Cookies.set('sessionToken', sessionToken, { expires: 1 }); // Expires in 1 day
+        Cookies.set('sessionToken', sessionToken, { expires: 1 });
       } else {
         Cookies.remove('sessionToken');
       }
+    });
 
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
       if (!user && pathname.startsWith('/dashboard')) {
         router.push('/');
       } else if (user && pathname === '/') {
         router.push('/dashboard');
       }
-    });
+    }
+  }, [user, loading, router, pathname]);
 
-    return () => unsubscribe();
-  }, [router, pathname]);
+  if (loading) {
+    return <div className="flex h-screen items-center justify-center">Loading...</div>;
+  }
+  
+  if (!user && pathname.startsWith('/dashboard')) {
+      return <div className="flex h-screen items-center justify-center">Redirecting to login...</div>;
+  }
 
-  return (
-    <AuthContext.Provider value={{ user, loading }}>
-      {loading ? <div className="flex h-screen items-center justify-center">Loading...</div> : children}
-    </AuthContext.Provider>
-  );
+  if (user && pathname === '/') {
+      return <div className="flex h-screen items-center justify-center">Redirecting to dashboard...</div>;
+  }
+
+  return <>{children}</>;
 };
 
 export const useAuth = () => useContext(AuthContext);
