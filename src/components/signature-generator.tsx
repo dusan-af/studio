@@ -73,7 +73,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px' }}>{data.title ? `${data.title} // AgentFire.com` : 'Your Title // AgentFire.com'}</td></tr>
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '2px' }}>🏆 2025's #1 Rated Real Estate Websites</td></tr>
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px' }}>
-                      (#1 on ALL Major Platforms - <a href="https://www.facebook.com/pg/AgentFireSites/reviews/" style={{ color: '#29ABE2', textDecoration: 'none' }}>Meta</a>, <a href="https://goo.gl/TetPGc" style={{ color: '#29ABE2', textDecoration: 'none' }}>Google</a>, <a href="https://www.trustpilot.com/review/agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none' }}>Trustpilot</a>, <a href="https://www.g2.com/products/agentfire-2022-08-16/reviews" style={{ color: '#29ABE2', textDecoration: 'none' }}>G2</a>)
+                      (#1 on ALL Major Platforms - <a href="https://www.facebook.com/pg/AgentFireSites/reviews/" style={{ color: '#29ABE2', textDecoration: 'none !important' }}>Meta</a>, <a href="https://goo.gl/TetPGc" style={{ color: '#29ABE2', textDecoration: 'none !important' }}>Google</a>, <a href="https://www.trustpilot.com/review/agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}>Trustpilot</a>, <a href="https://www.g2.com/products/agentfire-2022-08-16/reviews" style={{ color: '#29ABE2', textDecoration: 'none !important' }}>G2</a>)
                     </td></tr>
                     {optionalLinksConfig.map(link => {
                       if (data[link.id as keyof SignatureFormData]) {
@@ -83,7 +83,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                           <tr key={link.id}>
                             <td style={{ paddingBottom: '5px' }}>
                               <span style={{ fontSize: '13px', color: '#5F5F5F' }}>
-                                <a href={url as string} style={{ color: '#29ABE2', textDecoration: 'none' }}>
+                                <a href={url as string} style={{ color: '#29ABE2', textDecoration: 'none !important' }}>
                                   <strong style={{ fontWeight: 'normal' }}>{link.emoji} {link.text}</strong>
                                 </a>
                               </span>
