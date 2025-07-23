@@ -1,25 +1,9 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-import { auth } from './lib/firebase/firebase';
 
-export async function middleware(request: NextRequest) {
-  const sessionCookie = request.cookies.get('sessionToken');
-  const sessionToken = sessionCookie?.value;
-  const { pathname } = request.nextUrl;
-
-  const isAuthPage = pathname === '/';
-  
-  if (!sessionToken) {
-    if (isAuthPage) {
-      return NextResponse.next();
-    }
-    return NextResponse.redirect(new URL('/', request.url));
-  }
-
-  if (isAuthPage) {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
-  }
-  
+// This middleware is currently not in use.
+// Auth logic is handled client-side in AuthContext.tsx
+export function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
