@@ -175,7 +175,7 @@ export default function SignatureGenerator() {
   useEffect(() => {
     if (user && !authLoading) {
         fetchSignatures();
-    } else if (!authLoading) {
+    } else if (!authLoading && !user) {
         setIsFormLoading(false);
     }
   }, [user, authLoading, fetchSignatures]);
@@ -303,31 +303,65 @@ export default function SignatureGenerator() {
     }
   };
 
-  const handleCopySignature = async () => {
-    if (!await validateAndToast()) return;
-    
+ const handleCopySignature = async () => {
+    if (!(await validateAndToast())) return;
+
     if (signaturePreviewRef.current) {
-        const rawHtml = signaturePreviewRef.current.innerHTML;
+      const rawHtml = signaturePreviewRef.current.innerHTML;
+      try {
+        const sanitizedHtml = await getSanitizedHtml(rawHtml);
+
+        // --- Primary Method: Clipboard API ---
         try {
-            const sanitizedHtml = await getSanitizedHtml(rawHtml);
-            
-            const blob = new Blob([sanitizedHtml], { type: 'text/html' });
-            const clipboardItem = new ClipboardItem({ 'text/html': blob });
-            
-            await navigator.clipboard.write([clipboardItem]);
-            
-            toast({
-                title: "Signature Copied!",
-                description: "Your new email signature is on your clipboard.",
-            });
-        } catch (error) {
-            console.error("Copy failed", error);
-            toast({
-                variant: "destructive",
-                title: "Copy Failed",
-                description: "Could not copy the signature. Please try again.",
-            });
+          const blob = new Blob([sanitizedHtml], { type: "text/html" });
+          const clipboardItem = new ClipboardItem({ "text/html": blob });
+          await navigator.clipboard.write([clipboardItem]);
+
+          toast({
+            title: "Signature Copied!",
+            description: "Your new email signature is on your clipboard.",
+          });
+          return; // Success, exit the function
+        } catch (err) {
+          console.warn("Clipboard API failed, trying fallback:", err);
+          // Fallback will be attempted below
         }
+
+        // --- Fallback Method: execCommand ---
+        const tempEl = document.createElement("div");
+        tempEl.style.position = 'absolute';
+        tempEl.style.left = '-9999px';
+        tempEl.innerHTML = sanitizedHtml;
+        document.body.appendChild(tempEl);
+        
+        const range = document.createRange();
+        range.selectNodeContents(tempEl);
+        
+        const selection = window.getSelection();
+        if (selection) {
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+        
+        const successful = document.execCommand("copy");
+        document.body.removeChild(tempEl);
+
+        if (successful) {
+          toast({
+            title: "Signature Copied!",
+            description: "Your new email signature is on your clipboard.",
+          });
+        } else {
+          throw new Error("Fallback copy method failed.");
+        }
+      } catch (error) {
+        console.error("Copy failed", error);
+        toast({
+          variant: "destructive",
+          title: "Copy Failed",
+          description: "Could not copy the signature. Please try again.",
+        });
+      }
     }
   };
 
@@ -578,5 +612,3 @@ export default function SignatureGenerator() {
     </div>
   );
 }
-
-    
