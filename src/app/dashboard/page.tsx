@@ -7,6 +7,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 export default function Dashboard() {
   const { user, loading } = useRequireAuth();
 
+  // The AuthProvider now handles the initial loading state.
+  // We still show a skeleton if useRequireAuth is running its checks,
+  // or if there's no user (which means a redirect is imminent).
   if (loading || !user) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen">

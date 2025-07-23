@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth } from '@/lib/firebase/firebase';
 import { usePathname, useRouter } from 'next/navigation';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface AuthContextType {
   user: User | null;
@@ -25,6 +26,28 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     return () => unsubscribe();
   }, []);
+  
+  // This is the global loading state. It will show a skeleton loader until
+  // Firebase has determined the initial auth state.
+  if (loading) {
+     return (
+        <div className="flex h-screen w-full items-center justify-center">
+            <div className="w-full max-w-4xl p-4">
+                <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+                    <div className="lg:col-span-2 space-y-6">
+                        <Skeleton className="h-[300px] w-full" />
+                        <Skeleton className="h-[400px] w-full" />
+                    </div>
+                    <div className="lg:col-span-3 space-y-6">
+                        <Skeleton className="h-[400px] w-full" />
+                        <Skeleton className="h-[400px] w-full" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+  }
+
 
   return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;
 };
