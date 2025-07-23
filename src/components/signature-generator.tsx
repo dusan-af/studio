@@ -9,18 +9,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Separator } from "@/components/ui/separator";
-import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut } from "lucide-react";
+import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut, PlusCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getSanitizedHtml } from "@/app/actions";
 import GmailInstructions from "./gmail-instructions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { auth, db } from "@/lib/firebase/firebase";
-import { doc, setDoc, getDoc, deleteDoc } from "firebase/firestore";
+import { collection, doc, setDoc, getDocs, deleteDoc, addDoc, serverTimestamp, query, orderBy } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { useAuth } from "@/context/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
 const optionalLinksConfig = [
   { id: "referral", emoji: "👉", text: "Refer a Friend, Get a Free Month!", defaultUrl: "https://agentfire.com/referral-program/", isCustom: false },
@@ -33,6 +34,7 @@ const optionalLinksConfig = [
 ];
 
 const schema = z.object({
+  signatureName: z.string().min(1, "Signature name is required."),
   fullName: z.string().min(1, "Full name is required."),
   title: z.string().min(1, "Title is required."),
   photoUrl: z.string().min(1, "Profile photo is required.").url("Please enter a valid URL or upload a photo."),
@@ -47,7 +49,10 @@ const schema = z.object({
 
 type SignatureFormData = z.infer<typeof schema>;
 
-const SignaturePreview = React.memo(({ data, photo }: { data: SignatureFormData, photo: string | null }) => {
+// Add id and timestamp to the type for local state management
+type StoredSignatureData = SignatureFormData & { id: string; createdAt?: any };
+
+const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureFormData>, photo: string | null }) => {
     const signatureRef = useRef<HTMLDivElement>(null);
   
     return (
@@ -106,16 +111,17 @@ export default function SignatureGenerator() {
   const router = useRouter();
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [hasSavedSignature, setHasSavedSignature] = useState(false);
   const { user, loading: authLoading } = useAuth();
   const [isFormLoading, setIsFormLoading] = useState(true);
 
-  const { register, control, watch, formState: { errors }, trigger, setValue, reset } = useForm<SignatureFormData>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      fullName: "",
+  const [signatures, setSignatures] = useState<StoredSignatureData[]>([]);
+  const [selectedSignatureId, setSelectedSignatureId] = useState<string | null>(null);
+
+  const defaultFormValues: SignatureFormData = {
+      signatureName: "My Signature",
+      fullName: user?.displayName || "",
       title: "",
-      photoUrl: "",
+      photoUrl: user?.photoURL || "",
       ...optionalLinksConfig.reduce((acc, link) => {
         acc[link.id] = false;
         if (link.isCustom) {
@@ -123,52 +129,54 @@ export default function SignatureGenerator() {
         }
         return acc;
       }, {} as Record<string, any>),
-    },
+  }
+
+  const { register, control, watch, formState: { errors }, trigger, setValue, reset } = useForm<SignatureFormData>({
+    resolver: zodResolver(schema),
+    defaultValues: defaultFormValues,
     mode: "onChange",
   });
 
   const formData = watch();
   const photoUrl = watch("photoUrl");
 
-  useEffect(() => {
-    if (authLoading) return;
+  const fetchSignatures = useCallback(async () => {
+    if (!user) return;
     setIsFormLoading(true);
-  
-    const fetchSignature = async () => {
-      if (!user) {
-        setIsFormLoading(false);
-        return;
+    try {
+      const signaturesRef = collection(db, "users", user.uid, "signatures");
+      const q = query(signaturesRef, orderBy("createdAt", "desc"));
+      const querySnapshot = await getDocs(q);
+      const fetchedSignatures = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as StoredSignatureData));
+      setSignatures(fetchedSignatures);
+      if (fetchedSignatures.length > 0) {
+        setSelectedSignatureId(fetchedSignatures[0].id);
+        reset(fetchedSignatures[0]);
+        setProfilePhoto(fetchedSignatures[0].photoUrl);
+      } else {
+        setSelectedSignatureId(null);
+        reset(defaultFormValues);
+        setProfilePhoto(user.photoURL || null);
       }
-      try {
-        const docRef = doc(db, "signatures", user.uid);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          const data = docSnap.data() as SignatureFormData;
-          reset(data);
-          setProfilePhoto(data.photoUrl);
-          setHasSavedSignature(true);
-        } else {
-          setValue('fullName', user.displayName || '');
-          if (user.photoURL) {
-            setProfilePhoto(user.photoURL);
-            setValue('photoUrl', user.photoURL);
-          }
-          setHasSavedSignature(false);
-        }
-      } catch (error) {
-        console.error("Error fetching signature:", error);
-        toast({
-          variant: "destructive",
-          title: "Loading Failed",
-          description: "Could not load your saved signature.",
-        });
-      } finally {
-        setIsFormLoading(false);
-      }
-    };
-  
-    fetchSignature();
-  }, [user, authLoading, reset, setValue, toast]);
+    } catch (error) {
+      console.error("Error fetching signatures:", error);
+      toast({
+        variant: "destructive",
+        title: "Loading Failed",
+        description: "Could not load your saved signatures.",
+      });
+    } finally {
+      setIsFormLoading(false);
+    }
+  }, [user, reset, toast, defaultFormValues]);
+
+  useEffect(() => {
+    if (user) {
+      fetchSignatures();
+    } else if (!authLoading) {
+      setIsFormLoading(false);
+    }
+  }, [user, authLoading, fetchSignatures]);
 
 
   useEffect(() => {
@@ -176,6 +184,20 @@ export default function SignatureGenerator() {
       setProfilePhoto(photoUrl);
     }
   }, [photoUrl]);
+
+  const handleSelectSignature = (id: string | null) => {
+    setSelectedSignatureId(id);
+    if (id) {
+        const signature = signatures.find(s => s.id === id);
+        if (signature) {
+            reset(signature);
+            setProfilePhoto(signature.photoUrl);
+        }
+    } else { // "Create New" selected
+        reset(defaultFormValues);
+        setProfilePhoto(user?.photoURL || null);
+    }
+  }
 
   const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -217,14 +239,26 @@ export default function SignatureGenerator() {
     if (!user || !await validateAndToast()) return;
 
     setIsSaving(true);
+    const signatureData = watch();
+    
     try {
-        const signatureData = watch();
-        await setDoc(doc(db, "signatures", user.uid), signatureData);
-        setHasSavedSignature(true);
-        toast({
-            title: "Signature Saved!",
-            description: "Your signature has been successfully saved.",
-        });
+        if (selectedSignatureId) { // Update existing
+            const docRef = doc(db, "users", user.uid, "signatures", selectedSignatureId);
+            await setDoc(docRef, signatureData, { merge: true });
+            toast({
+                title: "Signature Updated!",
+                description: "Your signature has been successfully updated.",
+            });
+        } else { // Create new
+            const collectionRef = collection(db, "users", user.uid, "signatures");
+            const newDocRef = await addDoc(collectionRef, { ...signatureData, createdAt: serverTimestamp() });
+            setSelectedSignatureId(newDocRef.id);
+             toast({
+                title: "Signature Saved!",
+                description: "Your new signature has been saved.",
+            });
+        }
+        await fetchSignatures(); // Refresh the list
     } catch (error) {
         console.error("Save failed", error);
         toast({
@@ -238,25 +272,18 @@ export default function SignatureGenerator() {
   };
   
   const handleDeleteSignature = async () => {
-    if (!user) return;
+    if (!user || !selectedSignatureId) return;
     
     setIsDeleting(true);
     try {
-        await deleteDoc(doc(db, "signatures", user.uid));
-        reset(); // Reset form to default values
-        // Set default name from user profile after deleting
-        if (user.displayName) setValue('fullName', user.displayName);
-        if (user.photoURL) {
-            setProfilePhoto(user.photoURL);
-            setValue('photoUrl', user.photoURL);
-        } else {
-            setProfilePhoto(null);
-        }
-        setHasSavedSignature(false);
+        const docRef = doc(db, "users", user.uid, "signatures", selectedSignatureId);
+        await deleteDoc(docRef);
+        
         toast({
             title: "Signature Deleted",
             description: "Your signature has been removed.",
         });
+        await fetchSignatures(); // Refresh list, will select the next one or reset
     } catch (error) {
          console.error("Delete failed", error);
         toast({
@@ -349,11 +376,44 @@ export default function SignatureGenerator() {
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
       <div className="lg:col-span-2 space-y-6">
         <Card className="shadow-md transition-shadow hover:shadow-lg">
-          <CardHeader>
+           <CardHeader>
             <div className="flex justify-between items-center">
-              <CardTitle>Step 1: Your Details</CardTitle>
+              <CardTitle>Signature Editor</CardTitle>
               <Button variant="ghost" size="sm" onClick={handleLogout}><LogOut className="mr-2 h-4 w-4" /> Logout</Button>
             </div>
+            <CardDescription>Select a signature to edit, or create a new one.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+             <div className="space-y-2">
+                <Label htmlFor="signature-select">Your Signatures</Label>
+                <div className="flex gap-2">
+                    <Select onValueChange={(value) => handleSelectSignature(value === 'new' ? null : value)} value={selectedSignatureId || 'new'}>
+                        <SelectTrigger id="signature-select">
+                            <SelectValue placeholder="Select a signature..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {signatures.map(s => (
+                                <SelectItem key={s.id} value={s.id}>{s.signatureName}</SelectItem>
+                            ))}
+                            <SelectItem value="new">
+                                <span className="flex items-center gap-2"><PlusCircle className="h-4 w-4" /> Create New Signature</span>
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+             </div>
+              <div className="space-y-2">
+                <Label htmlFor="signatureName">Signature Name</Label>
+                <Input id="signatureName" {...register("signatureName")} placeholder="e.g., 'Default' or 'Sales Team'" />
+                {errors.signatureName && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-4 w-4" />{errors.signatureName.message}</p>}
+              </div>
+          </CardContent>
+        </Card>
+
+
+        <Card className="shadow-md transition-shadow hover:shadow-lg">
+          <CardHeader>
+            <CardTitle>Step 1: Your Details</CardTitle>
             <CardDescription>Enter your name, title, and add a photo.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -460,14 +520,31 @@ export default function SignatureGenerator() {
                         <CardTitle>Live Preview</CardTitle>
                         <CardDescription>Your signature as it will appear in Gmail.</CardDescription>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                     <div className="flex flex-wrap gap-2">
                         <Button onClick={handleSaveSignature} variant="outline" disabled={isSaving}>
-                            <Save className="mr-2 h-4 w-4" /> {isSaving ? 'Saving...' : (hasSavedSignature ? 'Update Signature' : 'Save Signature')}
+                            <Save className="mr-2 h-4 w-4" /> {isSaving ? 'Saving...' : (selectedSignatureId ? 'Update Signature' : 'Save Signature')}
                         </Button>
-                         {hasSavedSignature && (
-                            <Button onClick={handleDeleteSignature} variant="destructive" disabled={isDeleting}>
-                                <Trash2 className="mr-2 h-4 w-4" /> {isDeleting ? 'Deleting...' : 'Delete Signature'}
-                            </Button>
+                         {selectedSignatureId && (
+                             <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="destructive" disabled={isDeleting}>
+                                        <Trash2 className="mr-2 h-4 w-4" /> {isDeleting ? 'Deleting...' : 'Delete'}
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This action cannot be undone. This will permanently delete your
+                                        <span className="font-semibold"> {watch('signatureName')}</span> signature.
+                                    </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleDeleteSignature}>Delete</AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
                         )}
                     </div>
                 </div>
