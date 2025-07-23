@@ -80,12 +80,11 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                         if (!url) return null;
                         return (
                           <tr key={link.id}>
-                            <td style={{ paddingBottom: '5px' }}>
-                              <span style={{ fontSize: '13px', color: '#5F5F5F' }}>
-                                <a href={url as string} style={{ color: '#29ABE2', textDecoration: 'none !important' }}>
-                                  <strong style={{ fontWeight: 'normal' }}><span style={{color: '#29ABE2'}}>{link.emoji} {link.text}</span></strong>
-                                </a>
-                              </span>
+                            <td style={{ paddingBottom: '5px', fontSize: '13px', color: '#5F5F5F' }}>
+                              <span style={{ marginRight: '5px' }}>{link.emoji}</span>
+                              <a href={url as string} style={{ color: '#29ABE2', textDecoration: 'none !important', fontWeight: 'normal' }}>
+                                <span style={{ color: '#29ABE2', textDecoration: 'none !important' }}>{link.text}</span>
+                              </a>
                             </td>
                           </tr>
                         );
@@ -604,6 +603,3 @@ export default function SignatureGenerator() {
     </div>
   );
 }
-
-    
-    
