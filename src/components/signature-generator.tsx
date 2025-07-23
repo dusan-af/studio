@@ -29,7 +29,7 @@ const optionalLinksConfig = [
 const schema = z.object({
   fullName: z.string().min(1, "Full name is required."),
   title: z.string().min(1, "Title is required."),
-  photoUrl: z.string().url("Please enter a valid URL.").or(z.literal("")),
+  photoUrl: z.string().min(1, "Profile photo is required.").url("Please enter a valid URL or upload a photo."),
   ...optionalLinksConfig.reduce((acc, link) => {
     acc[link.id] = z.boolean();
     if (link.isCustom) {
@@ -59,7 +59,10 @@ const SignaturePreview = React.memo(({ data, photo }: { data: SignatureFormData,
                   <tbody>
                     <tr><td style={{ fontSize: '15px', fontWeight: 'bold', color: '#222222' }}>{data.fullName || "Your Name"}</td></tr>
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px' }}>{data.title ? `${data.title} // AgentFire.com` : 'Your Title // AgentFire.com'}</td></tr>
-                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px' }}>🏆 2025's #1 Rated Real Estate Websites (Meta, Google, Trustpilot, G2)</td></tr>
+                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '2px' }}>🏆 2025's #1 Rated Real Estate Websites</td></tr>
+                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px' }}>
+                      (#1 on ALL Major Platforms - <a href="https://www.facebook.com/pg/AgentFireSites/reviews/" style={{ color: '#29ABE2', textDecoration: 'none' }}>Meta</a>, <a href="https://goo.gl/TetPGc" style={{ color: '#29ABE2', textDecoration: 'none' }}>Google</a>, <a href="https://www.trustpilot.com/review/agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none' }}>Trustpilot</a>, <a href="https://www.g2.com/products/agentfire-2022-08-16/reviews" style={{ color: '#29ABE2', textDecoration: 'none' }}>G2</a>)
+                    </td></tr>
                     {optionalLinksConfig.map(link => {
                       if (data[link.id as keyof SignatureFormData]) {
                         const url = link.isCustom ? data[`${link.id}Url` as keyof SignatureFormData] : link.defaultUrl;
@@ -241,7 +244,7 @@ export default function SignatureGenerator() {
               {errors.title && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-4 w-4" />{errors.title.message}</p>}
             </div>
             <div className="space-y-2">
-                <Label>Profile Photo (Optional)</Label>
+                <Label>Profile Photo</Label>
                  {profilePhoto ? (
                     <div className="flex items-center gap-4">
                         <div className="relative">
@@ -271,10 +274,10 @@ export default function SignatureGenerator() {
                         <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input {...register("photoUrl")} placeholder="https://example.com/photo.png" className="pl-9" />
                       </div>
-                       {errors.photoUrl && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-4 w-4" />{errors.photoUrl.message}</p>}
                     </TabsContent>
                   </Tabs>
                 )}
+                 {errors.photoUrl && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-4 w-4" />{errors.photoUrl.message}</p>}
             </div>
           </CardContent>
         </Card>
