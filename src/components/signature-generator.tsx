@@ -10,11 +10,15 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
-import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code } from "lucide-react";
+import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getSanitizedHtml } from "@/app/actions";
 import GmailInstructions from "./gmail-instructions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { auth, db } from "@/lib/firebase/firebase";
+import { doc, setDoc, getDoc, deleteDoc } from "firebase/firestore";
+import { useRouter } from "next/navigation";
+import { signOut } from "firebase/auth";
 
 const optionalLinksConfig = [
   { id: "referral", emoji: "👉", text: "Refer a Friend, Get a Free Month!", defaultUrl: "https://agentfire.com/referral-program/", isCustom: false },
@@ -97,8 +101,12 @@ export default function SignatureGenerator() {
   const { toast } = useToast();
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
   const signaturePreviewRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [hasSavedSignature, setHasSavedSignature] = useState(false);
 
-  const { register, control, watch, formState: { errors }, trigger, setValue } = useForm<SignatureFormData>({
+  const { register, control, watch, formState: { errors }, trigger, setValue, reset } = useForm<SignatureFormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       fullName: "",
@@ -117,6 +125,24 @@ export default function SignatureGenerator() {
 
   const formData = watch();
   const photoUrl = watch("photoUrl");
+
+  const user = auth.currentUser;
+
+  useEffect(() => {
+    if (user) {
+      const fetchSignature = async () => {
+        const docRef = doc(db, "signatures", user.uid);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          const data = docSnap.data() as SignatureFormData;
+          reset(data);
+          setProfilePhoto(data.photoUrl);
+          setHasSavedSignature(true);
+        }
+      };
+      fetchSignature();
+    }
+  }, [user, reset]);
 
   useEffect(() => {
     if (photoUrl) {
@@ -159,6 +185,55 @@ export default function SignatureGenerator() {
     }
     return isValid;
   }
+  
+  const handleSaveSignature = async () => {
+    if (!user || !await validateAndToast()) return;
+
+    setIsSaving(true);
+    try {
+        const signatureData = watch();
+        await setDoc(doc(db, "signatures", user.uid), signatureData);
+        setHasSavedSignature(true);
+        toast({
+            title: "Signature Saved!",
+            description: "Your signature has been successfully saved.",
+        });
+    } catch (error) {
+        console.error("Save failed", error);
+        toast({
+            variant: "destructive",
+            title: "Save Failed",
+            description: "Could not save the signature. Please try again.",
+        });
+    } finally {
+        setIsSaving(false);
+    }
+  };
+  
+  const handleDeleteSignature = async () => {
+    if (!user) return;
+    
+    setIsDeleting(true);
+    try {
+        await deleteDoc(doc(db, "signatures", user.uid));
+        reset();
+        setProfilePhoto(null);
+        setHasSavedSignature(false);
+        toast({
+            title: "Signature Deleted",
+            description: "Your signature has been removed.",
+        });
+    } catch (error) {
+         console.error("Delete failed", error);
+        toast({
+            variant: "destructive",
+            title: "Delete Failed",
+            description: "Could not delete the signature. Please try again.",
+        });
+    } finally {
+        setIsDeleting(false);
+    }
+  };
 
   const handleCopySignature = async () => {
     if (!await validateAndToast()) return;
@@ -211,6 +286,11 @@ export default function SignatureGenerator() {
     }
   };
 
+  const handleLogout = async () => {
+    await signOut(auth);
+    router.push('/');
+  };
+
   const MemoizedSignaturePreview = useCallback(() => (
     <div ref={signaturePreviewRef}>
         <SignaturePreview data={formData} photo={profilePhoto} />
@@ -223,7 +303,10 @@ export default function SignatureGenerator() {
       <div className="lg:col-span-2 space-y-6">
         <Card className="shadow-md transition-shadow hover:shadow-lg">
           <CardHeader>
-            <CardTitle>Step 1: Your Details</CardTitle>
+            <div className="flex justify-between items-center">
+              <CardTitle>Step 1: Your Details</CardTitle>
+              <Button variant="ghost" size="sm" onClick={handleLogout}><LogOut className="mr-2 h-4 w-4" /> Logout</Button>
+            </div>
             <CardDescription>Enter your name, title, and add a photo.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -330,20 +413,32 @@ export default function SignatureGenerator() {
                         <CardTitle>Live Preview</CardTitle>
                         <CardDescription>Your signature as it will appear in Gmail.</CardDescription>
                     </div>
-                    <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                      <Button onClick={handleCopySignature} variant="default" className="bg-accent hover:bg-accent/90 w-full sm:w-auto">
-                          <Copy className="mr-2 h-4 w-4" />
-                          Copy signature
-                      </Button>
-                      <Button onClick={handleCopySource} variant="outline" className="w-full sm:w-auto">
-                          <Code className="mr-2 h-4 w-4" />
-                          Copy source code
-                      </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button onClick={handleSaveSignature} variant="outline" disabled={isSaving}>
+                            <Save className="mr-2 h-4 w-4" /> {isSaving ? 'Saving...' : (hasSavedSignature ? 'Update Signature' : 'Save Signature')}
+                        </Button>
+                         {hasSavedSignature && (
+                            <Button onClick={handleDeleteSignature} variant="destructive" disabled={isDeleting}>
+                                <Trash2 className="mr-2 h-4 w-4" /> {isDeleting ? 'Deleting...' : 'Delete Signature'}
+                            </Button>
+                        )}
                     </div>
                 </div>
             </CardHeader>
             <CardContent>
+              <div className="p-4 rounded-md border bg-muted mb-4">
                 <MemoizedSignaturePreview />
+              </div>
+               <div className="flex flex-col sm:flex-row gap-2 w-full">
+                  <Button onClick={handleCopySignature} className="flex-1">
+                      <Copy className="mr-2 h-4 w-4" />
+                      Copy signature
+                  </Button>
+                  <Button onClick={handleCopySource} variant="secondary" className="flex-1">
+                      <Code className="mr-2 h-4 w-4" />
+                      Copy source code
+                  </Button>
+                </div>
             </CardContent>
         </Card>
         
