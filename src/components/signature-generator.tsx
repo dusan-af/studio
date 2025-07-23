@@ -10,10 +10,11 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
-import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle } from "lucide-react";
+import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { getSanitizedHtml } from "@/app/actions";
 import GmailInstructions from "./gmail-instructions";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const optionalLinksConfig = [
   { id: "referral", emoji: "👉", text: "Refer a Friend, Get a Free Month!", defaultUrl: "https://agentfire.com/referral-program/", isCustom: false },
@@ -28,6 +29,7 @@ const optionalLinksConfig = [
 const schema = z.object({
   fullName: z.string().min(1, "Full name is required."),
   title: z.string().min(1, "Title is required."),
+  photoUrl: z.string().url("Please enter a valid URL.").or(z.literal("")),
   ...optionalLinksConfig.reduce((acc, link) => {
     acc[link.id] = z.boolean();
     if (link.isCustom) {
@@ -66,7 +68,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: SignatureFormData,
                           <tr key={link.id}>
                             <td style={{ paddingBottom: '5px' }}>
                               <span style={{ fontSize: '13px', color: '#5F5F5F' }}>
-                                <a href={url} style={{ color: '#29ABE2', textDecoration: 'none' }}>
+                                <a href={url as string} style={{ color: '#29ABE2', textDecoration: 'none' }}>
                                   <strong style={{ fontWeight: 'normal' }}>{link.emoji} {link.text}</strong>
                                 </a>
                               </span>
@@ -93,11 +95,12 @@ export default function SignatureGenerator() {
   const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
   const signaturePreviewRef = useRef<HTMLDivElement>(null);
 
-  const { register, control, watch, formState: { errors }, trigger } = useForm<SignatureFormData>({
+  const { register, control, watch, formState: { errors }, trigger, setValue } = useForm<SignatureFormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       fullName: "",
       title: "",
+      photoUrl: "",
       ...optionalLinksConfig.reduce((acc, link) => {
         acc[link.id] = false;
         if (link.isCustom) {
@@ -110,13 +113,22 @@ export default function SignatureGenerator() {
   });
 
   const formData = watch();
+  const photoUrl = watch("photoUrl");
+
+  useEffect(() => {
+    if (photoUrl) {
+      setProfilePhoto(photoUrl);
+    }
+  }, [photoUrl]);
 
   const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file && (file.type === "image/jpeg" || file.type === "image/png")) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        setProfilePhoto(reader.result as string);
+        const result = reader.result as string;
+        setProfilePhoto(result);
+        setValue("photoUrl", result, { shouldValidate: true });
       };
       reader.readAsDataURL(file);
     } else if (file) {
@@ -127,8 +139,13 @@ export default function SignatureGenerator() {
       });
     }
   };
+  
+  const handleRemovePhoto = () => {
+    setProfilePhoto(null);
+    setValue("photoUrl", "");
+  }
 
-  const handleCopy = async () => {
+  const validateAndToast = async () => {
     const isValid = await trigger();
     if (!isValid) {
         toast({
@@ -136,8 +153,13 @@ export default function SignatureGenerator() {
             title: "Incomplete Form",
             description: "Please fill in all required fields and correct any errors.",
         });
-        return;
     }
+    return isValid;
+  }
+
+  const handleCopySignature = async () => {
+    if (!await validateAndToast()) return;
+    
     if (signaturePreviewRef.current) {
         const rawHtml = signaturePreviewRef.current.innerHTML;
         try {
@@ -163,6 +185,29 @@ export default function SignatureGenerator() {
     }
   };
 
+  const handleCopySource = async () => {
+    if (!await validateAndToast()) return;
+
+    if (signaturePreviewRef.current) {
+      const rawHtml = signaturePreviewRef.current.innerHTML;
+      try {
+        const sanitizedHtml = await getSanitizedHtml(rawHtml);
+        await navigator.clipboard.writeText(sanitizedHtml);
+        toast({
+          title: "Source Code Copied!",
+          description: "The signature's HTML source is on your clipboard.",
+        });
+      } catch (error) {
+        console.error("Source copy failed", error);
+        toast({
+          variant: "destructive",
+          title: "Copy Failed",
+          description: "Could not copy the source code. Please try again.",
+        });
+      }
+    }
+  };
+
   const MemoizedSignaturePreview = useCallback(() => (
     <div ref={signaturePreviewRef}>
         <SignaturePreview data={formData} photo={profilePhoto} />
@@ -176,7 +221,7 @@ export default function SignatureGenerator() {
         <Card className="shadow-md transition-shadow hover:shadow-lg">
           <CardHeader>
             <CardTitle>Step 1: Your Details</CardTitle>
-            <CardDescription>Enter your name, title, and upload a photo.</CardDescription>
+            <CardDescription>Enter your name, title, and add a photo.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
@@ -197,22 +242,39 @@ export default function SignatureGenerator() {
             </div>
             <div className="space-y-2">
                 <Label>Profile Photo (Optional)</Label>
-                <div className="flex items-center gap-4">
-                    {profilePhoto ? (
+                 {profilePhoto ? (
+                    <div className="flex items-center gap-4">
                         <div className="relative">
                             <img src={profilePhoto} alt="Profile preview" className="h-16 w-16 rounded-full object-cover" />
-                            <Button variant="destructive" size="icon" className="absolute -top-2 -right-2 h-6 w-6 rounded-full" onClick={() => setProfilePhoto(null)}><X className="h-4 w-4" /></Button>
+                            <Button variant="destructive" size="icon" className="absolute -top-2 -right-2 h-6 w-6 rounded-full" onClick={handleRemovePhoto}><X className="h-4 w-4" /></Button>
                         </div>
-                    ) : (
-                         <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center"><User className="h-8 w-8 text-muted-foreground"/></div>
-                    )}
-                    <Button asChild variant="outline">
-                        <label htmlFor="photo-upload" className="cursor-pointer">
-                            <Upload className="mr-2 h-4 w-4" /> Upload
-                            <input id="photo-upload" type="file" accept="image/png, image/jpeg" className="sr-only" onChange={handlePhotoUpload}/>
-                        </label>
-                    </Button>
-                </div>
+                    </div>
+                ) : (
+                  <Tabs defaultValue="upload" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                      <TabsTrigger value="upload">Upload</TabsTrigger>
+                      <TabsTrigger value="link">From Link</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="upload" className="mt-4">
+                      <div className="flex items-center gap-4">
+                        <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center"><User className="h-8 w-8 text-muted-foreground"/></div>
+                        <Button asChild variant="outline">
+                            <label htmlFor="photo-upload" className="cursor-pointer">
+                                <Upload className="mr-2 h-4 w-4" /> Upload Image
+                                <input id="photo-upload" type="file" accept="image/png, image/jpeg" className="sr-only" onChange={handlePhotoUpload}/>
+                            </label>
+                        </Button>
+                      </div>
+                    </TabsContent>
+                    <TabsContent value="link" className="mt-4 space-y-2">
+                      <div className="relative">
+                        <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input {...register("photoUrl")} placeholder="https://example.com/photo.png" className="pl-9" />
+                      </div>
+                       {errors.photoUrl && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-4 w-4" />{errors.photoUrl.message}</p>}
+                    </TabsContent>
+                  </Tabs>
+                )}
             </div>
           </CardContent>
         </Card>
@@ -260,15 +322,21 @@ export default function SignatureGenerator() {
       <div className="lg:col-span-3 space-y-6">
          <Card className="shadow-md transition-shadow hover:shadow-lg sticky top-6">
             <CardHeader>
-                <div className="flex justify-between items-center">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
                         <CardTitle>Live Preview</CardTitle>
                         <CardDescription>Your signature as it will appear in Gmail.</CardDescription>
                     </div>
-                    <Button onClick={handleCopy} variant="default" className="bg-accent hover:bg-accent/90">
-                        <Copy className="mr-2 h-4 w-4" />
-                        Copy Signature
-                    </Button>
+                    <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                      <Button onClick={handleCopySignature} variant="default" className="bg-accent hover:bg-accent/90 w-full sm:w-auto">
+                          <Copy className="mr-2 h-4 w-4" />
+                          Copy signature
+                      </Button>
+                      <Button onClick={handleCopySource} variant="outline" className="w-full sm:w-auto">
+                          <Code className="mr-2 h-4 w-4" />
+                          Copy source code
+                      </Button>
+                    </div>
                 </div>
             </CardHeader>
             <CardContent>
