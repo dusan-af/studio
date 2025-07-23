@@ -72,7 +72,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px' }}>{data.title ? `${data.title} // AgentFire.com` : 'Your Title // AgentFire.com'}</td></tr>
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '2px' }}>🏆 2025's #1 Rated Real Estate Websites</td></tr>
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px' }}>
-                      (#1 on ALL Major Platforms - <a href="https://www.facebook.com/pg/AgentFireSites/reviews/" style={{ color: '#29ABE2', textDecoration: 'none !important' }}>Meta</a>, <a href="https://goo.gl/TetPGc" style={{ color: '#29ABE2', textDecoration: 'none !important' }}>Google</a>, <a href="https://www.trustpilot.com/review/agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}>Trustpilot</a>, <a href="https://www.g2.com/products/agentfire-2022-08-16/reviews" style={{ color: '#29ABE2', textDecoration: 'none !important' }}>G2</a>)
+                      (#1 on ALL Major Platforms - <a href="https://www.facebook.com/pg/AgentFireSites/reviews/" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Meta</span></a>, <a href="https://goo.gl/TetPGc" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Google</span></a>, <a href="https://www.trustpilot.com/review/agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Trustpilot</span></a>, <a href="https://www.g2.com/products/agentfire-2022-08-16/reviews" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>G2</span></a>)
                     </td></tr>
                     {optionalLinksConfig.map(link => {
                       if (data[link.id as keyof SignatureFormData]) {
@@ -83,7 +83,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                             <td style={{ paddingBottom: '5px' }}>
                               <span style={{ fontSize: '13px', color: '#5F5F5F' }}>
                                 <a href={url as string} style={{ color: '#29ABE2', textDecoration: 'none !important' }}>
-                                  <strong style={{ fontWeight: 'normal' }}>{link.emoji} {link.text}</strong>
+                                  <strong style={{ fontWeight: 'normal' }}><span style={{color: '#29ABE2'}}>{link.emoji} {link.text}</span></strong>
                                 </a>
                               </span>
                             </td>
@@ -307,24 +307,19 @@ export default function SignatureGenerator() {
 
     if (signaturePreviewRef.current) {
       const rawHtml = signaturePreviewRef.current.innerHTML;
+      
       try {
-        // --- Primary Method: Clipboard API ---
-        try {
-          const blob = new Blob([rawHtml], { type: "text/html" });
-          const clipboardItem = new ClipboardItem({ "text/html": blob });
-          await navigator.clipboard.write([clipboardItem]);
+        const blob = new Blob([rawHtml], { type: "text/html" });
+        const clipboardItem = new ClipboardItem({ "text/html": blob });
+        await navigator.clipboard.write([clipboardItem]);
 
-          toast({
-            title: "Signature Copied!",
-            description: "Your new email signature is on your clipboard.",
-          });
-          return; // Success, exit the function
-        } catch (err) {
-          console.warn("Clipboard API failed, trying fallback:", err);
-          // Fallback will be attempted below
-        }
+        toast({
+          title: "Signature Copied!",
+          description: "Your new email signature is on your clipboard.",
+        });
+      } catch (err) {
+        console.warn("Clipboard API failed, trying fallback:", err);
 
-        // --- Fallback Method: execCommand ---
         const tempEl = document.createElement("div");
         tempEl.style.position = 'absolute';
         tempEl.style.left = '-9999px';
@@ -340,24 +335,25 @@ export default function SignatureGenerator() {
           selection.addRange(range);
         }
         
-        const successful = document.execCommand("copy");
-        document.body.removeChild(tempEl);
-
-        if (successful) {
-          toast({
-            title: "Signature Copied!",
-            description: "Your new email signature is on your clipboard.",
-          });
-        } else {
-          throw new Error("Fallback copy method failed.");
+        try {
+            const successful = document.execCommand("copy");
+            if (!successful) {
+                throw new Error("Fallback copy method failed.");
+            }
+             toast({
+                title: "Signature Copied!",
+                description: "Your new email signature is on your clipboard.",
+            });
+        } catch (error) {
+            console.error("Copy failed", error);
+            toast({
+              variant: "destructive",
+              title: "Copy Failed",
+              description: "Could not copy the signature. Please try again.",
+            });
+        } finally {
+            document.body.removeChild(tempEl);
         }
-      } catch (error) {
-        console.error("Copy failed", error);
-        toast({
-          variant: "destructive",
-          title: "Copy Failed",
-          description: "Could not copy the signature. Please try again.",
-        });
       }
     }
   };
@@ -609,4 +605,5 @@ export default function SignatureGenerator() {
   );
 }
 
+    
     
