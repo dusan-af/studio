@@ -41,15 +41,8 @@ export default function Login() {
         });
       }
     } catch (error: any) {
-        if (error.code === 'auth/cancelled-popup-request') {
+        if (error.code === 'auth/cancelled-popup-request' || error.code === 'auth/popup-closed-by-user') {
              toast({
-                variant: "destructive",
-                title: "Login Canceled",
-                description: "You closed the login window before completing authentication.",
-            });
-        } else if (error.code === 'auth/popup-closed-by-user') {
-            // This is another common error code when the popup is closed.
-            toast({
                 variant: "destructive",
                 title: "Login Canceled",
                 description: "The login process was canceled.",

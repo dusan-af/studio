@@ -29,32 +29,36 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading) {
+      return; // Do nothing while loading
+    }
 
     const isAuthPage = pathname === '/';
-    
+
+    // If user is not logged in and not on the login page, redirect to login
     if (!user && !isAuthPage) {
       router.push('/');
-    } else if (user && isAuthPage) {
+    }
+    
+    // If user is logged in and on the login page, redirect to dashboard
+    if (user && isAuthPage) {
       router.push('/dashboard');
     }
   }, [user, loading, pathname, router]);
 
-
-  if (loading) {
+  // While loading, or if we are about to redirect, show a loading screen.
+  // This prevents a flash of the wrong content.
+  if (loading || (!user && pathname !== '/') || (user && pathname === '/')) {
     return <div className="flex h-screen items-center justify-center">Loading...</div>;
   }
-  
-  // Prevent flashing incorrect page content during redirects
-  if (!user && pathname !== '/') {
-      return <div className="flex h-screen items-center justify-center">Loading...</div>;
-  }
 
-  if (user && pathname === '/') {
-      return <div className="flex h-screen items-center justify-center">Loading...</div>;
-  }
-
-  return <>{children}</>;
+  return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;
 };
 
-export const useAuth = () => useContext(AuthContext);
+export const useAuth = () => {
+    const context = useContext(AuthContext);
+    if (context === undefined) {
+        throw new Error("useAuth must be used within an AuthProvider");
+    }
+    return context;
+};
