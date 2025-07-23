@@ -1,7 +1,28 @@
+"use client";
+
 import SignatureGenerator from '@/components/signature-generator';
-import { auth } from '@/lib/firebase/firebase';
+import { useRequireAuth } from '@/context/AuthContext';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function Dashboard() {
+  const { user, loading } = useRequireAuth();
+
+  if (loading || !user) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen">
+         <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 container mx-auto px-4 py-8 md:py-12">
+            <div className="lg:col-span-2 space-y-6">
+                <Skeleton className="h-[300px] w-full" />
+                <Skeleton className="h-[400px] w-full" />
+            </div>
+              <div className="lg:col-span-3 space-y-6">
+                <Skeleton className="h-[400px] w-full" />
+                <Skeleton className="h-[400px] w-full" />
+            </div>
+        </div>
+      </div>
+    )
+  }
   
   return (
      <main className="container mx-auto px-4 py-8 md:py-12">

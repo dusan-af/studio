@@ -1,6 +1,25 @@
+"use client";
+
 import Login from "@/components/login";
+import { useAuth } from "@/context/AuthContext";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Home() {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!loading && user) {
+      router.push('/dashboard');
+    }
+  }, [user, loading, router]);
+
+  if (loading || user) {
+    return <div className="flex h-screen w-full items-center justify-center"><Skeleton className="h-96 w-full max-w-md" /></div>;
+  }
+  
   return (
     <main className="container mx-auto px-4 py-8 md:py-12 flex items-center justify-center min-h-screen">
       <Login />
