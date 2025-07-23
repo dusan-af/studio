@@ -131,42 +131,43 @@ export default function SignatureGenerator() {
   const photoUrl = watch("photoUrl");
 
   useEffect(() => {
-    if (authLoading) return; // Wait until Firebase auth state is resolved
-    
+    if (authLoading) return;
     setIsFormLoading(true);
-    if (user) {
-      const fetchSignature = async () => {
-        try {
-          const docRef = doc(db, "signatures", user.uid);
-          const docSnap = await getDoc(docRef);
-          if (docSnap.exists()) {
-            const data = docSnap.data() as SignatureFormData;
-            reset(data);
-            setProfilePhoto(data.photoUrl);
-            setHasSavedSignature(true);
-          } else {
-             // If no saved signature, use display name and default photo from Google
-            setValue('fullName', user.displayName || '');
-            if (user.photoURL) {
-              setProfilePhoto(user.photoURL);
-              setValue('photoUrl', user.photoURL);
-            }
-          }
-        } catch (error) {
-           console.error("Error fetching signature:", error);
-           toast({
-              variant: "destructive",
-              title: "Loading Failed",
-              description: "Could not load your saved signature.",
-           });
-        } finally {
-            setIsFormLoading(false);
-        }
-      };
-      fetchSignature();
-    } else {
+  
+    const fetchSignature = async () => {
+      if (!user) {
         setIsFormLoading(false);
-    }
+        return;
+      }
+      try {
+        const docRef = doc(db, "signatures", user.uid);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+          const data = docSnap.data() as SignatureFormData;
+          reset(data);
+          setProfilePhoto(data.photoUrl);
+          setHasSavedSignature(true);
+        } else {
+          setValue('fullName', user.displayName || '');
+          if (user.photoURL) {
+            setProfilePhoto(user.photoURL);
+            setValue('photoUrl', user.photoURL);
+          }
+          setHasSavedSignature(false);
+        }
+      } catch (error) {
+        console.error("Error fetching signature:", error);
+        toast({
+          variant: "destructive",
+          title: "Loading Failed",
+          description: "Could not load your saved signature.",
+        });
+      } finally {
+        setIsFormLoading(false);
+      }
+    };
+  
+    fetchSignature();
   }, [user, authLoading, reset, setValue, toast]);
 
 
@@ -330,7 +331,7 @@ export default function SignatureGenerator() {
     </div>
   ), [formData, profilePhoto]);
 
-  if (isFormLoading) {
+  if (authLoading || isFormLoading) {
       return (
            <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
                 <div className="lg:col-span-2 space-y-6">
@@ -493,5 +494,3 @@ export default function SignatureGenerator() {
     </div>
   );
 }
-
-    
