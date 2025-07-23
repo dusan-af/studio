@@ -6,9 +6,9 @@ export default function Home() {
     <main className="container mx-auto px-4 py-8 md:py-12">
       <div className="flex flex-col items-center justify-center text-center mb-8 md:mb-12">
         <Image 
-          src="/agentfire-logo.png" 
+          src="https://agentfire.com/wp-content/uploads/2024/05/AgentFire-Logo-Horizontal-Color-205x50-1.png" 
           alt="AgentFire Logo" 
-          width={250} 
+          width={205} 
           height={50} 
           className="mb-4"
           priority
