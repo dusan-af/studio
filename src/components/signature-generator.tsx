@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut, PlusCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { getSanitizedHtml } from "@/app/actions";
 import GmailInstructions from "./gmail-instructions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { auth, db } from "@/lib/firebase/firebase";
@@ -309,11 +308,9 @@ export default function SignatureGenerator() {
     if (signaturePreviewRef.current) {
       const rawHtml = signaturePreviewRef.current.innerHTML;
       try {
-        const sanitizedHtml = await getSanitizedHtml(rawHtml);
-
         // --- Primary Method: Clipboard API ---
         try {
-          const blob = new Blob([sanitizedHtml], { type: "text/html" });
+          const blob = new Blob([rawHtml], { type: "text/html" });
           const clipboardItem = new ClipboardItem({ "text/html": blob });
           await navigator.clipboard.write([clipboardItem]);
 
@@ -331,7 +328,7 @@ export default function SignatureGenerator() {
         const tempEl = document.createElement("div");
         tempEl.style.position = 'absolute';
         tempEl.style.left = '-9999px';
-        tempEl.innerHTML = sanitizedHtml;
+        tempEl.innerHTML = rawHtml;
         document.body.appendChild(tempEl);
         
         const range = document.createRange();
@@ -371,8 +368,7 @@ export default function SignatureGenerator() {
     if (signaturePreviewRef.current) {
       const rawHtml = signaturePreviewRef.current.innerHTML;
       try {
-        const sanitizedHtml = await getSanitizedHtml(rawHtml);
-        await navigator.clipboard.writeText(sanitizedHtml);
+        await navigator.clipboard.writeText(rawHtml);
         toast({
           title: "Source Code Copied!",
           description: "The signature's HTML source is on your clipboard.",
@@ -612,3 +608,5 @@ export default function SignatureGenerator() {
     </div>
   );
 }
+
+    
