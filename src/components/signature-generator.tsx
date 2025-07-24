@@ -93,24 +93,6 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                       (#1 on ALL Major Platforms - <a href="https://www.facebook.com/pg/AgentFireSites/reviews/" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Meta</span></a>, <a href="https://goo.gl/TetPGc" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Google</span></a>, <a href="https://www.trustpilot.com/review/agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Trustpilot</span></a>, <a href="https://www.g2.com/products/agentfire-2022-08-16/reviews" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>G2</span></a>)
                     </td></tr>
                     
-                    {singleLinks.map(link => {
-                      if (data[link.id as keyof SignatureFormData]) {
-                        const url = link.isCustom ? data[`${link.id}Url` as keyof SignatureFormData] : link.defaultUrl;
-                        if (!url) return null;
-                        return (
-                          <tr key={link.id}>
-                            <td style={{ paddingBottom: '5px', fontSize: '13px', color: '#5F5F5F' }}>
-                              <span style={{ marginRight: '5px' }}>{link.emoji}</span>
-                              <a href={url as string} style={{ color: '#29ABE2', textDecoration: 'none !important', fontWeight: 'normal' }}>
-                                <span style={{ color: '#29ABE2', textDecoration: 'none !important' }}>{link.text}</span>
-                              </a>
-                            </td>
-                          </tr>
-                        );
-                      }
-                      return null;
-                    })}
-                    
                     {activeInlineLinks.length > 0 && (
                         <tr>
                             <td style={{ paddingBottom: '5px', fontSize: '13px', color: '#5F5F5F' }}>
@@ -129,6 +111,25 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                             </td>
                         </tr>
                     )}
+
+                    {singleLinks.map(link => {
+                      if (data[link.id as keyof SignatureFormData]) {
+                        const url = link.isCustom ? data[`${link.id}Url` as keyof SignatureFormData] : link.defaultUrl;
+                        if (!url) return null;
+                        return (
+                          <tr key={link.id}>
+                            <td style={{ paddingBottom: '5px', fontSize: '13px', color: '#5F5F5F' }}>
+                              <span style={{ marginRight: '5px' }}>{link.emoji}</span>
+                              <a href={url as string} style={{ color: '#29ABE2', textDecoration: 'none !important', fontWeight: 'normal' }}>
+                                <span style={{ color: '#29ABE2', textDecoration: 'none !important' }}>{link.text}</span>
+                              </a>
+                            </td>
+                          </tr>
+                        );
+                      }
+                      return null;
+                    })}
+                    
                   </tbody>
                 </table>
               </td>
