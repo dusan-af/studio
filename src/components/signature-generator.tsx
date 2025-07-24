@@ -82,20 +82,20 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                 <table cellPadding="0" cellSpacing="0" style={{ borderCollapse: 'collapse' }}>
                   <tbody>
                     <tr><td style={{ fontSize: '19px', fontWeight: 'bold', color: '#222222' }}>{data.fullName || "Your Name"}</td></tr>
-                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', fontWeight: 'normal', lineHeight: '1.5' }}>
+                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', fontWeight: 'normal', lineHeight: '1.6' }}>
                         {data.title || 'Your Title'}, <a href="https://agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>AgentFire.com</span></a>
                     </td></tr>
                     {data.phoneNumber && (
-                       <tr><td style={{ fontSize: '13px', color: '#5F5F5F', lineHeight: '1.5' }}>{data.phoneNumber}</td></tr>
+                       <tr><td style={{ fontSize: '13px', color: '#5F5F5F', lineHeight: '1.6' }}>{data.phoneNumber}</td></tr>
                     )}
-                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingTop: '10px', paddingBottom: '2px', fontWeight: 'bold', lineHeight: '1.5' }}>🏆 2025's #1 Rated Real Estate Websites</td></tr>
-                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px', lineHeight: '1.5' }}>
+                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingTop: '10px', paddingBottom: '2px', fontWeight: 'bold', lineHeight: '1.6' }}>🏆 2025's #1 Rated Real Estate Websites</td></tr>
+                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px', lineHeight: '1.6' }}>
                       (#1 on ALL Major Platforms - <a href="https://www.facebook.com/pg/AgentFireSites/reviews/" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Meta</span></a>, <a href="https://goo.gl/TetPGc" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Google</span></a>, <a href="https://www.trustpilot.com/review/agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Trustpilot</span></a>, <a href="https://www.g2.com/products/agentfire-2022-08-16/reviews" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>G2</span></a>)
                     </td></tr>
                     
                     {activeInlineLinks.length > 0 && (
                         <tr>
-                            <td style={{ fontSize: '13px', color: '#5F5F5F', lineHeight: '1.5' }}>
+                            <td style={{ fontSize: '13px', color: '#5F5F5F', lineHeight: '1.6' }}>
                                 {activeInlineLinks.map((link, index) => {
                                     const url = link.isCustom ? data[`${link.id}Url` as keyof SignatureFormData] : link.defaultUrl;
                                     return (
@@ -118,7 +118,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                         if (!url) return null;
                         return (
                           <tr key={link.id}>
-                            <td style={{ fontSize: '13px', color: '#5F5F5F', lineHeight: '1.5' }}>
+                            <td style={{ fontSize: '13px', color: '#5F5F5F', lineHeight: '1.6' }}>
                               <span style={{ marginRight: '5px' }}>{link.emoji}</span>
                               <a href={url as string} style={{ color: '#29ABE2', textDecoration: 'none !important', fontWeight: 'normal' }}>
                                 <span style={{ color: '#29ABE2', textDecoration: 'none !important' }}>{link.text}</span>
