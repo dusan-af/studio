@@ -11,15 +11,15 @@ export default function Home() {
   const router = useRouter();
 
   useEffect(() => {
-    // If loading is false and a user exists, we can safely redirect.
+    // If loading has finished and there's a user, redirect to dashboard.
     if (!loading && user) {
       router.push('/dashboard');
     }
   }, [user, loading, router]);
 
-  // If there's a user, it means a redirect is about to happen. Show a loader.
-  // The initial global loading is now handled by AuthProvider.
-  if (user) {
+  // While checking auth state, or if a user is found and we are about to redirect,
+  // show a loader. This prevents the Login component from flashing unnecessarily.
+  if (loading || user) {
     return (
         <div className="flex h-screen w-full items-center justify-center">
             <Skeleton className="h-96 w-full max-w-md" />
@@ -27,7 +27,7 @@ export default function Home() {
     );
   }
   
-  // If no user, show the login component.
+  // If loading is finished and there's no user, show the login page.
   return (
     <main className="container mx-auto px-4 py-8 md:py-12 flex items-center justify-center min-h-screen">
       <Login />

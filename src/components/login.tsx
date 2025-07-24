@@ -23,29 +23,15 @@ export default function Login() {
     });
     
     try {
-      const result = await signInWithPopup(auth, provider);
-      const user = result.user;
-
-      if (user.email?.endsWith('@agentfire.com')) {
-        toast({
-          title: "Login Successful",
-          description: `Welcome, ${user.displayName}!`,
-        });
-        router.push('/dashboard');
-      } else {
-        await auth.signOut();
-        toast({
-            variant: "destructive",
-            title: "Login Failed",
-            description: "Only @agentfire.com emails are allowed.",
-        });
-      }
+      await signInWithPopup(auth, provider);
+      // onAuthStateChanged in AuthContext will handle the redirect
+      // This avoids race conditions
     } catch (error: any) {
-        if (error.code === 'auth/cancelled-popup-request' || error.code === 'auth/popup-closed-by-user') {
+        if (error.code === 'auth/cancelled-popup-request' || error.code === 'auth/popup-closed-by-user' || error.code === 'auth/popup-blocked') {
              toast({
                 variant: "destructive",
                 title: "Login Canceled",
-                description: "The login process was canceled.",
+                description: "The login process was canceled or blocked by the browser.",
             });
         }
         else {
