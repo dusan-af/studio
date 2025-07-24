@@ -5,14 +5,12 @@ import { useState } from "react";
 import Image from 'next/image';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { auth } from '@/lib/firebase/firebase';
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
 import { AlertCircle } from "lucide-react";
 
 export default function Login() {
-  const router = useRouter();
   const { toast } = useToast();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
@@ -26,7 +24,7 @@ export default function Login() {
     try {
       await signInWithPopup(auth, provider);
       // onAuthStateChanged in AuthContext will handle the redirect.
-      // This avoids race conditions and is more reliable.
+      // We keep isSigningIn true to prevent double clicks while redirecting.
     } catch (error: any) {
         if (error.code === 'auth/popup-blocked') {
              toast({
@@ -35,9 +33,8 @@ export default function Login() {
                 description: "Your browser blocked the sign-in pop-up. Please enable pop-ups for this site and try again.",
             });
         } else if (error.code === 'auth/cancelled-popup-request' || error.code === 'auth/popup-closed-by-user') {
-             // This can sometimes happen even if the user didn't cancel, especially in Firefox.
+             // This can sometimes happen even if the user didn't cancel.
              // The onAuthStateChanged listener is the source of truth, so we don't always need to show an error here.
-             // We'll only show a toast if the process truly seems to have been user-canceled.
              console.warn("Sign-in popup closed. Waiting for auth state change.");
         }
         else {
@@ -49,11 +46,10 @@ export default function Login() {
             });
         }
     } finally {
-        // We leave isSigningIn as true, because the onAuthStateChanged
-        // listener will trigger a redirect, and we don't want the user
-        // to be able to click the button again in the meantime.
-        // If an error occurs that doesn't result in a redirect, 
-        // the user can refresh, but this state prevents double-clicks.
+        // In case of an error that doesn't lead to an auth state change (and thus a redirect),
+        // we must reset the button to allow the user to try again.
+        // A small delay helps prevent race conditions where this runs before onAuthStateChanged.
+        setTimeout(() => setIsSigningIn(false), 1000);
     }
   };
 
