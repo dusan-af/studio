@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
@@ -57,6 +58,16 @@ type StoredSignatureData = SignatureFormData & { id: string; createdAt?: any };
 const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureFormData>, photo: string | null }) => {
     const signatureRef = useRef<HTMLDivElement>(null);
   
+    const inlineLinksIds = ["demo", "booking", "support"];
+    const singleLinks = optionalLinksConfig.filter(link => !inlineLinksIds.includes(link.id));
+    const inlineLinks = optionalLinksConfig.filter(link => inlineLinksIds.includes(link.id));
+
+    const activeInlineLinks = inlineLinks.filter(link => {
+        if (!data[link.id as keyof SignatureFormData]) return false;
+        const url = link.isCustom ? data[`${link.id}Url` as keyof SignatureFormData] : link.defaultUrl;
+        return !!url;
+    });
+
     return (
       <div ref={signatureRef} className="bg-white p-4 rounded-lg shadow-inner text-sm" style={{ fontFamily: 'Arial, sans-serif', color: '#222222' }}>
         <table cellPadding="0" cellSpacing="0" style={{ borderCollapse: 'collapse' }}>
@@ -70,8 +81,8 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
               <td style={{ verticalAlign: 'top' }}>
                 <table cellPadding="0" cellSpacing="0" style={{ borderCollapse: 'collapse' }}>
                   <tbody>
-                    <tr><td style={{ fontSize: '15px', fontWeight: 'bold', color: '#222222' }}>{data.fullName || "Your Name"}</td></tr>
-                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '0px', fontWeight: 'normal' }}>
+                    <tr><td style={{ fontSize: '21px', fontWeight: 'bold', color: '#222222' }}>{data.fullName || "Your Name"}</td></tr>
+                    <tr><td style={{ fontSize: '17px', color: '#5F5F5F', paddingBottom: '0px', fontWeight: 'normal' }}>
                         {data.title || 'Your Title'}, <a href="https://agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>AgentFire.com</span></a>
                     </td></tr>
                     {data.phoneNumber && (
@@ -81,7 +92,8 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px' }}>
                       (#1 on ALL Major Platforms - <a href="https://www.facebook.com/pg/AgentFireSites/reviews/" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Meta</span></a>, <a href="https://goo.gl/TetPGc" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Google</span></a>, <a href="https://www.trustpilot.com/review/agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Trustpilot</span></a>, <a href="https://www.g2.com/products/agentfire-2022-08-16/reviews" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>G2</span></a>)
                     </td></tr>
-                    {optionalLinksConfig.map(link => {
+                    
+                    {singleLinks.map(link => {
                       if (data[link.id as keyof SignatureFormData]) {
                         const url = link.isCustom ? data[`${link.id}Url` as keyof SignatureFormData] : link.defaultUrl;
                         if (!url) return null;
@@ -98,6 +110,25 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                       }
                       return null;
                     })}
+                    
+                    {activeInlineLinks.length > 0 && (
+                        <tr>
+                            <td style={{ paddingBottom: '5px', fontSize: '13px', color: '#5F5F5F' }}>
+                                {activeInlineLinks.map((link, index) => {
+                                    const url = link.isCustom ? data[`${link.id}Url` as keyof SignatureFormData] : link.defaultUrl;
+                                    return (
+                                        <React.Fragment key={link.id}>
+                                            <span style={{ marginRight: '5px' }}>{link.emoji}</span>
+                                            <a href={url as string} style={{ color: '#29ABE2', textDecoration: 'none !important', fontWeight: 'normal' }}>
+                                                <span style={{ color: '#29ABE2', textDecoration: 'none !important' }}>{link.text}</span>
+                                            </a>
+                                            {index < activeInlineLinks.length - 1 && <span style={{ margin: '0 5px', color: '#CCCCCC' }}>|</span>}
+                                        </React.Fragment>
+                                    );
+                                })}
+                            </td>
+                        </tr>
+                    )}
                   </tbody>
                 </table>
               </td>
