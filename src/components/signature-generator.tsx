@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut, PlusCircle } from "lucide-react";
+import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut, PlusCircle, Phone } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import GmailInstructions from "./gmail-instructions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -38,6 +38,7 @@ const schema = z.object({
   signatureName: z.string().min(1, "Signature name is required."),
   fullName: z.string().min(1, "Full name is required."),
   title: z.string().min(1, "Title is required."),
+  phoneNumber: z.string().optional(),
   photoUrl: z.string().min(1, "Profile photo is required.").url("Please enter a valid URL or upload a photo."),
   ...optionalLinksConfig.reduce((acc, link) => {
     acc[link.id] = z.boolean();
@@ -69,8 +70,13 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
               <td style={{ verticalAlign: 'top' }}>
                 <table cellPadding="0" cellSpacing="0" style={{ borderCollapse: 'collapse' }}>
                   <tbody>
-                    <tr><td style={{ fontSize: '21px', fontWeight: 'bold', color: '#222222' }}>{data.fullName || "Your Name"}</td></tr>
-                    <tr><td style={{ fontSize: '17px', color: '#5F5F5F', paddingBottom: '10px', fontWeight: 'normal' }}>{data.title ? `${data.title} // AgentFire.com` : 'Your Title // AgentFire.com'}</td></tr>
+                    <tr><td style={{ fontSize: '15px', fontWeight: 'bold', color: '#222222' }}>{data.fullName || "Your Name"}</td></tr>
+                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px', fontWeight: 'normal' }}>
+                        {data.title || 'Your Title'} // <a href="https://agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>AgentFire.com</span></a>
+                    </td></tr>
+                    {data.phoneNumber && (
+                       <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px' }}>{data.phoneNumber}</td></tr>
+                    )}
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '2px', fontWeight: 'bold' }}>🏆 2025's #1 Rated Real Estate Websites</td></tr>
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px' }}>
                       (#1 on ALL Major Platforms - <a href="https://www.facebook.com/pg/AgentFireSites/reviews/" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Meta</span></a>, <a href="https://goo.gl/TetPGc" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Google</span></a>, <a href="https://www.trustpilot.com/review/agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Trustpilot</span></a>, <a href="https://www.g2.com/products/agentfire-2022-08-16/reviews" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>G2</span></a>)
@@ -121,6 +127,7 @@ export default function SignatureGenerator() {
       signatureName: "My Signature",
       fullName: user?.displayName || "",
       title: "",
+      phoneNumber: "",
       photoUrl: user?.photoURL || "",
       ...optionalLinksConfig.reduce((acc, link) => {
         acc[link.id] = false;
@@ -465,6 +472,14 @@ export default function SignatureGenerator() {
                 <Input id="title" {...register("title")} placeholder="Chief Fire Starter" className="pl-9" />
               </div>
               {errors.title && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-4 w-4" />{errors.title.message}</p>}
+            </div>
+             <div className="space-y-2">
+              <Label htmlFor="phoneNumber">Phone Number (Optional)</Label>
+              <div className="relative">
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input id="phoneNumber" {...register("phoneNumber")} placeholder="(555) 123-4567" className="pl-9" />
+              </div>
+              {errors.phoneNumber && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-4 w-4" />{errors.phoneNumber.message}</p>}
             </div>
             <div className="space-y-2">
                 <Label>Profile Photo</Label>
