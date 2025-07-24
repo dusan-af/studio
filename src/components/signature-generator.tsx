@@ -82,7 +82,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                 <table cellPadding="0" cellSpacing="0" style={{ borderCollapse: 'collapse' }}>
                   <tbody>
                     <tr><td style={{ fontSize: '21px', fontWeight: 'bold', color: '#222222' }}>{data.fullName || "Your Name"}</td></tr>
-                    <tr><td style={{ fontSize: '17px', color: '#5F5F5F', paddingBottom: '0px', fontWeight: 'normal' }}>
+                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '0px', fontWeight: 'normal' }}>
                         {data.title || 'Your Title'}, <a href="https://agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>AgentFire.com</span></a>
                     </td></tr>
                     {data.phoneNumber && (
