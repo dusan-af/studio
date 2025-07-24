@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -27,11 +28,17 @@ export default function Login() {
       // onAuthStateChanged in AuthContext will handle the redirect
       // This avoids race conditions
     } catch (error: any) {
-        if (error.code === 'auth/cancelled-popup-request' || error.code === 'auth/popup-closed-by-user' || error.code === 'auth/popup-blocked') {
+        if (error.code === 'auth/popup-blocked') {
+             toast({
+                variant: "destructive",
+                title: "Pop-up Blocked",
+                description: "Your browser blocked the sign-in pop-up. Please enable pop-ups for this site and try again.",
+            });
+        } else if (error.code === 'auth/cancelled-popup-request' || error.code === 'auth/popup-closed-by-user') {
              toast({
                 variant: "destructive",
                 title: "Login Canceled",
-                description: "The login process was canceled or blocked by the browser.",
+                description: "You canceled the Google Sign-In process.",
             });
         }
         else {
