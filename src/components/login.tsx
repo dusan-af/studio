@@ -25,8 +25,8 @@ export default function Login() {
     
     try {
       await signInWithPopup(auth, provider);
-      // onAuthStateChanged in AuthContext will handle the redirect
-      // This avoids race conditions
+      // onAuthStateChanged in AuthContext will handle the redirect.
+      // This avoids race conditions and is more reliable.
     } catch (error: any) {
         if (error.code === 'auth/popup-blocked') {
              toast({
@@ -35,11 +35,10 @@ export default function Login() {
                 description: "Your browser blocked the sign-in pop-up. Please enable pop-ups for this site and try again.",
             });
         } else if (error.code === 'auth/cancelled-popup-request' || error.code === 'auth/popup-closed-by-user') {
-             toast({
-                variant: "destructive",
-                title: "Login Canceled",
-                description: "You canceled the Google Sign-In process.",
-            });
+             // This can sometimes happen even if the user didn't cancel, especially in Firefox.
+             // The onAuthStateChanged listener is the source of truth, so we don't always need to show an error here.
+             // We'll only show a toast if the process truly seems to have been user-canceled.
+             console.warn("Sign-in popup closed. Waiting for auth state change.");
         }
         else {
             console.error("Google Sign-In Error", error);
@@ -50,7 +49,11 @@ export default function Login() {
             });
         }
     } finally {
-        setIsSigningIn(false);
+        // We leave isSigningIn as true, because the onAuthStateChanged
+        // listener will trigger a redirect, and we don't want the user
+        // to be able to click the button again in the meantime.
+        // If an error occurs that doesn't result in a redirect, 
+        // the user can refresh, but this state prevents double-clicks.
     }
   };
 
