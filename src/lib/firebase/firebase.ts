@@ -6,12 +6,12 @@ import { getFirestore } from 'firebase/firestore';
 // IMPORTANT: Replace the placeholder values below with your actual
 // Firebase project's configuration.
 const firebaseConfig = {
-  apiKey: "your-api-key",
-  authDomain: "your-auth-domain",
-  projectId: "your-project-id",
-  storageBucket: "your-storage-bucket",
-  messagingSenderId: "your-messaging-sender-id",
-  appId: "your-app-id",
+  "projectId": "agentfire-signature-blaze",
+  "appId": "1:1037452288891:web:5fcd8213eb921eea50d3de",
+  "storageBucket": "agentfire-signature-blaze.appspot.com",
+  "apiKey": "AIzaSyDpcoxVniKJT47f4kYiWC4kgEvd-wU0NtA",
+  "authDomain": "agentfire-signature-blaze.firebaseapp.com",
+  "messagingSenderId": "1037452288891"
 };
 
 // Initialize Firebase
