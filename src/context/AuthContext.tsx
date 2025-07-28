@@ -21,35 +21,44 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const pathname = usePathname();
 
   useEffect(() => {
-    // This handles the result of a redirect sign-in
-    getRedirectResult(auth)
-      .catch((error) => {
-        // Handle any errors from the redirect result, e.g., user closing window
+    const handleAuth = async () => {
+      // First, handle the redirect result. This is crucial for the redirect flow.
+      try {
+        await getRedirectResult(auth);
+      } catch (error) {
         console.error("Error getting redirect result:", error);
+      }
+
+      // Then, set up the onAuthStateChanged listener.
+      // This will run after getRedirectResult and will also handle direct visits.
+      const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+        setUser(currentUser);
+        setLoading(false); // Only set loading to false after we have a definitive user state
       });
 
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setLoading(false);
-    });
+      return () => unsubscribe();
+    };
 
-    return () => unsubscribe();
+    handleAuth();
   }, []);
 
   useEffect(() => {
+    // This effect now solely handles redirection based on the stable auth state.
     if (loading) {
-      return;
+      return; // Do not redirect while authentication is in progress.
     }
 
-    if (user && pathname === '/') {
+    const isAuthPage = pathname === '/';
+
+    if (user && isAuthPage) {
       router.push('/dashboard');
-    } else if (!user && pathname !== '/') {
+    } else if (!user && !isAuthPage) {
       router.push('/');
     }
   }, [user, loading, pathname, router]);
-  
-  // This logic ensures that we show a full-screen loader during the initial auth check
-  // or while a redirect is pending. This prevents flashing the wrong page.
+
+  // Show a full-screen loader while the initial auth check or redirect is being processed.
+  // This prevents flashing the wrong page.
   if (loading || (user && pathname === '/') || (!user && pathname !== '/')) {
      return (
         <div className="flex h-screen w-full items-center justify-center">
