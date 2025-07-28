@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import Image from 'next/image';
-import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, User, signInWithRedirect, getRedirectResult } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, User, signInWithRedirect, getRedirectResult, setPersistence, browserSessionPersistence } from 'firebase/auth';
 import { auth } from '@/lib/firebase/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,18 +17,28 @@ export default function Login() {
   const router = useRouter();
 
   useEffect(() => {
+    // Set persistence on component mount
+    setPersistence(auth, browserSessionPersistence);
+    
     const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
       if (user) {
         setIsSigningIn(false);
+        // The redirect to /dashboard is handled by the Home page (page.tsx)
       }
     });
 
-    // Handle redirect result
-    getRedirectResult(auth).catch((error) => {
+    // Handle redirect result on initial load
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result) {
+          // This is a redirect result. The onAuthStateChanged listener will handle the user state.
+        }
+      })
+      .catch((error) => {
         console.error("Redirect Sign-In Error", error);
         
         let title = "Login Failed";
-        let description = "An unexpected error occurred during redirect sign-in. Please try again.";
+        let description = "An unexpected error occurred during sign-in. Please try again.";
 
         toast({
             variant: "destructive",
@@ -37,7 +47,6 @@ export default function Login() {
         });
         setIsSigningIn(false);
     });
-
 
     return () => unsubscribe();
   }, [toast]);
@@ -52,35 +61,36 @@ export default function Login() {
     });
     
     try {
+      // First, try signing in with a popup
       await signInWithPopup(auth, provider);
-      // On successful sign-in, the onAuthStateChanged listener in the main page 
-      // component will handle the redirect.
+      // On successful sign-in, the onAuthStateChanged listener will trigger the redirect
+      // in the Home page component.
     } catch (error: any) {
-        console.error("Google Sign-In Error", error);
+        console.error("Google Sign-In Popup Error", error);
         
-        let title = "Login Failed";
-        let description = "An unexpected error occurred. Please try again.";
-
-        if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
-            title = "Sign-in Canceled";
-            description = "You canceled the Google Sign-In process. Retrying with redirect...";
-            // Fallback to redirect method
-            signInWithRedirect(auth, provider);
-            return; // Return here because signInWithRedirect will navigate away
-        } else if (error.code === 'auth/popup-blocked') {
-            title = "Pop-up Blocked";
-            description = "Pop-up blocked. Please allow pop-ups or try again. Retrying with redirect...";
-             // Fallback to redirect method
-            signInWithRedirect(auth, provider);
-            return; // Return here because signInWithRedirect will navigate away
+        // If popup fails (e.g., blocked by browser or closed), fall back to redirect
+        if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/popup-blocked' || error.code === 'auth/cancelled-popup-request') {
+            try {
+                await signInWithRedirect(auth, provider);
+                // After this, the page will redirect to Google and then back to your app.
+                // The getRedirectResult useEffect will handle the result.
+            } catch (redirectError) {
+                console.error("Google Sign-In Redirect Error", redirectError);
+                toast({
+                    variant: "destructive",
+                    title: "Login Failed",
+                    description: "Could not initiate sign-in. Please check your connection and try again.",
+                });
+                setIsSigningIn(false);
+            }
+        } else {
+             toast({
+                variant: "destructive",
+                title: "Login Failed",
+                description: "An unexpected error occurred. Please try again.",
+            });
+            setIsSigningIn(false);
         }
-
-        toast({
-            variant: "destructive",
-            title: title,
-            description: description,
-        });
-        setIsSigningIn(false);
     }
   };
 
