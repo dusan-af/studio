@@ -424,6 +424,22 @@ export default function SignatureGenerator() {
     router.push('/');
   };
 
+  const formatPhoneNumber = (value: string) => {
+    if (!value) return value;
+    const phoneNumber = value.replace(/[^\d]/g, "");
+    const phoneNumberLength = phoneNumber.length;
+    if (phoneNumberLength < 4) return phoneNumber;
+    if (phoneNumberLength < 7) {
+      return `(${phoneNumber.slice(0, 3)}) ${phoneNumber.slice(3)}`;
+    }
+    return `(${phoneNumber.slice(0, 3)}) ${phoneNumber.slice(3, 6)}-${phoneNumber.slice(6, 10)}`;
+  };
+  
+  const handlePhoneInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const formattedPhoneNumber = formatPhoneNumber(e.target.value);
+    setValue("phoneNumber", formattedPhoneNumber, { shouldValidate: true });
+  };
+  
   const MemoizedSignaturePreview = useCallback(() => (
     <div ref={signaturePreviewRef}>
         <SignaturePreview data={formData} photo={profilePhoto} />
@@ -509,7 +525,18 @@ export default function SignatureGenerator() {
               <Label htmlFor="phoneNumber">Phone Number (Optional)</Label>
               <div className="relative">
                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input id="phoneNumber" {...register("phoneNumber")} placeholder="(555) 123-4567" className="pl-9" />
+                <Controller
+                  control={control}
+                  name="phoneNumber"
+                  render={({ field }) => (
+                    <Input
+                      {...field}
+                      onChange={handlePhoneInputChange}
+                      placeholder="(555) 123-4567"
+                      className="pl-9"
+                    />
+                  )}
+                />
               </div>
               {errors.phoneNumber && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-4 w-4" />{errors.phoneNumber.message}</p>}
             </div>
