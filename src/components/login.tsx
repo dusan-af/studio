@@ -1,18 +1,31 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Image from 'next/image';
-import { GoogleAuthProvider, signInWithRedirect } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, User } from 'firebase/auth';
 import { auth } from '@/lib/firebase/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from "@/hooks/use-toast";
 import { AlertCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 export default function Login() {
   const { toast } = useToast();
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const router = useRouter();
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
+      if (user) {
+        // If user object is available, it means login was successful.
+        // The redirect is handled by the Home page (src/app/page.tsx)
+        setIsSigningIn(false);
+      }
+    });
+    return () => unsubscribe();
+  }, [router]);
 
   const handleGoogleSignIn = async () => {
     if (isSigningIn) return;
@@ -24,19 +37,27 @@ export default function Login() {
     });
     
     try {
-      // Use signInWithRedirect instead of signInWithPopup
-      await signInWithRedirect(auth, provider);
-      // The redirect will cause the page to unload, so no further code here will execute.
-      // The result is handled by AuthProvider when the user is redirected back.
+      await signInWithPopup(auth, provider);
+      // On successful sign-in, the onAuthStateChanged listener above
+      // and the logic in the main page component will handle the redirect.
     } catch (error: any) {
         console.error("Google Sign-In Error", error);
         
-        // This catch block will primarily handle errors that prevent the redirect from starting,
-        // such as configuration issues.
+        let title = "Login Failed";
+        let description = "An unexpected error occurred. Please try again.";
+
+        if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
+            title = "Sign-in Canceled";
+            description = "You canceled the Google Sign-In process.";
+        } else if (error.code === 'auth/popup-blocked') {
+            title = "Pop-up Blocked";
+            description = "Please allow pop-ups for this site to sign in with Google.";
+        }
+
         toast({
             variant: "destructive",
-            title: "Login Failed",
-            description: "Could not start the sign-in process. Please check your connection and try again.",
+            title: title,
+            description: description,
         });
         setIsSigningIn(false);
     }
@@ -63,7 +84,7 @@ export default function Login() {
               className="w-full"
               disabled={isSigningIn}
             >
-              {isSigningIn ? 'Redirecting to sign-in...' : 'Sign in with Google'}
+              {isSigningIn ? 'Signing in...' : 'Sign in with Google'}
             </Button>
             <p className="text-xs text-center text-muted-foreground mt-4 flex items-center justify-center gap-1">
                 <AlertCircle className="h-3 w-3" /> Only @agentfire.com accounts are permitted.
