@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import Image from 'next/image';
-import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged, User, signInWithRedirect, getRedirectResult, setPersistence, browserSessionPersistence } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithRedirect, getRedirectResult, setPersistence, browserSessionPersistence, onAuthStateChanged, User } from 'firebase/auth';
 import { auth } from '@/lib/firebase/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,32 +13,41 @@ import { useRouter } from "next/navigation";
 
 export default function Login() {
   const { toast } = useToast();
-  const [isSigningIn, setIsSigningIn] = useState(false);
+  const [isSigningIn, setIsSigningIn] = useState(true); // Start as true to handle redirect
   const router = useRouter();
 
   useEffect(() => {
-    // Set persistence on component mount
-    setPersistence(auth, browserSessionPersistence);
-    
-    const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
-      if (user) {
-        setIsSigningIn(false);
-        // The redirect to /dashboard is handled by the Home page (page.tsx)
-      }
-    });
-
-    // Handle redirect result on initial load
-    getRedirectResult(auth)
-      .then((result) => {
+    // This effect runs on page load and handles the result of a redirect.
+    const processRedirectResult = async () => {
+      try {
+        await setPersistence(auth, browserSessionPersistence);
+        const result = await getRedirectResult(auth);
+        
+        // If `result` is not null, it means the user has just been redirected
+        // back from the Google sign-in page. The onAuthStateChanged listener
+        // will handle the user state update.
         if (result) {
-          // This is a redirect result. The onAuthStateChanged listener will handle the user state.
+           // User is signed in. The parent component will handle the redirect to dashboard.
+        } else {
+            // No redirect result, check current auth state
+            const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
+                if (user) {
+                    // User is already signed in, let parent component redirect
+                }
+                // If no user, we are ready for a new login attempt.
+                setIsSigningIn(false);
+                unsubscribe(); // We only need to check this once on initial load
+            });
         }
-      })
-      .catch((error) => {
+      } catch (error: any) {
         console.error("Redirect Sign-In Error", error);
         
         let title = "Login Failed";
         let description = "An unexpected error occurred during sign-in. Please try again.";
+
+        if (error.code === 'auth/account-exists-with-different-credential') {
+            description = "An account already exists with the same email address but different sign-in credentials. Please sign in using the original method.";
+        }
 
         toast({
             variant: "destructive",
@@ -46,9 +55,10 @@ export default function Login() {
             description: description,
         });
         setIsSigningIn(false);
-    });
+      }
+    };
 
-    return () => unsubscribe();
+    processRedirectResult();
   }, [toast]);
 
   const handleGoogleSignIn = async () => {
@@ -60,37 +70,19 @@ export default function Login() {
       'hd': 'agentfire.com'
     });
     
+    // We will now ONLY use signInWithRedirect
     try {
-      // First, try signing in with a popup
-      await signInWithPopup(auth, provider);
-      // On successful sign-in, the onAuthStateChanged listener will trigger the redirect
-      // in the Home page component.
-    } catch (error: any) {
-        console.error("Google Sign-In Popup Error", error);
-        
-        // If popup fails (e.g., blocked by browser or closed), fall back to redirect
-        if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/popup-blocked' || error.code === 'auth/cancelled-popup-request') {
-            try {
-                await signInWithRedirect(auth, provider);
-                // After this, the page will redirect to Google and then back to your app.
-                // The getRedirectResult useEffect will handle the result.
-            } catch (redirectError) {
-                console.error("Google Sign-In Redirect Error", redirectError);
-                toast({
-                    variant: "destructive",
-                    title: "Login Failed",
-                    description: "Could not initiate sign-in. Please check your connection and try again.",
-                });
-                setIsSigningIn(false);
-            }
-        } else {
-             toast({
-                variant: "destructive",
-                title: "Login Failed",
-                description: "An unexpected error occurred. Please try again.",
-            });
-            setIsSigningIn(false);
-        }
+      await signInWithRedirect(auth, provider);
+      // The user will be redirected to Google. After they sign in, they will be
+      // redirected back to this page, and the useEffect hook will handle the result.
+    } catch (error) {
+      console.error("Google Sign-In Redirect Error", error);
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: "Could not initiate sign-in. Please check your connection and try again.",
+      });
+      setIsSigningIn(false);
     }
   };
 
@@ -115,7 +107,7 @@ export default function Login() {
               className="w-full"
               disabled={isSigningIn}
             >
-              {isSigningIn ? 'Signing in...' : 'Sign in with Google'}
+              {isSigningIn ? 'Loading...' : 'Sign in with Google'}
             </Button>
             <p className="text-xs text-center text-muted-foreground mt-4 flex items-center justify-center gap-1">
                 <AlertCircle className="h-3 w-3" /> Only @agentfire.com accounts are permitted.
