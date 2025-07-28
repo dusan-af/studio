@@ -88,7 +88,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                     {data.phoneNumber && (
                        <tr><td style={{ fontSize: '13px', color: '#5F5F5F', lineHeight: '1.6' }}>{data.phoneNumber}</td></tr>
                     )}
-                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingTop: '10px', paddingBottom: '2px', fontWeight: 'bold', lineHeight: '1.6' }}>🏆 2025's #1 Rated Real Estate Websites</td></tr>
+                    <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingTop: '10px', paddingBottom: '2px', fontWeight: 'bold', lineHeight: '1.6' }}>🏆 2025's Top Rated Real Estate Websites</td></tr>
                     <tr><td style={{ fontSize: '13px', color: '#5F5F5F', paddingBottom: '10px', lineHeight: '1.6' }}>
                       (#1 on ALL Major Platforms - <a href="https://www.facebook.com/pg/AgentFireSites/reviews/" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Meta</span></a>, <a href="https://goo.gl/TetPGc" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Google</span></a>, <a href="https://www.trustpilot.com/review/agentfire.com" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>Trustpilot</span></a>, <a href="https://www.g2.com/products/agentfire-2022-08-16/reviews" style={{ color: '#29ABE2', textDecoration: 'none !important' }}><span style={{color: '#29ABE2'}}>G2</span></a>)
                     </td></tr>
