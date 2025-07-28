@@ -3,8 +3,6 @@
 
 import Login from "@/components/login";
 import { useAuth } from "@/context/AuthContext";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Home() {
