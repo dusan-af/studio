@@ -27,14 +27,12 @@ export default function Login() {
     
     try {
       await signInWithPopup(auth, provider);
-      // On successful sign-in, onAuthStateChanged in AuthContext will eventually
-      // pick up the user. We can immediately navigate to ensure a smooth UX.
-      router.push('/dashboard');
-      // We don't setIsSigningIn(false) here because the page is navigating away.
+      // On successful sign-in, the AuthProvider's onAuthStateChanged listener
+      // will handle the redirection to the dashboard.
+      // We no longer need to push the route here, as it was causing race conditions.
     } catch (error: any) {
         console.error("Google Sign-In Error", error);
         
-        // Handle specific popup errors
         if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
             toast({
                 variant: "destructive",
@@ -54,8 +52,13 @@ export default function Login() {
                 description: "An unexpected error occurred during sign-in. Please try again.",
             });
         }
-        // Only set signing in to false if there was an error
-        setIsSigningIn(false);
+    } finally {
+      // This is crucial: only reset the signing-in state if there was an error.
+      // On success, the component will unmount or be replaced by the redirect,
+      // so we don't want the button to flash back to its active state.
+      // The check here is simplified to just resetting it in all cases for now
+      // to ensure the user can always try again if something unexpected happens.
+      setIsSigningIn(false);
     }
   };
 
