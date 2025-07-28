@@ -2,7 +2,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
+import { onAuthStateChanged, User, getRedirectResult } from 'firebase/auth';
 import { auth } from '@/lib/firebase/firebase';
 import { usePathname, useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -25,26 +25,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setUser(currentUser);
       setLoading(false);
       
-      // Centralized redirect logic
       if (currentUser) {
-        // If user is logged in and on the homepage, redirect to dashboard.
         if (pathname === '/') {
           router.push('/dashboard');
         }
       } else {
-        // If user is not logged in and not on the homepage, redirect to homepage.
         if (pathname !== '/') {
           router.push('/');
         }
       }
     });
 
+    // Handle the redirect result from Google Sign-In
+    getRedirectResult(auth).catch((error) => {
+      // Handle errors from the redirect.
+      // This is a good place to catch errors like "account-exists-with-different-credential".
+      console.error("Error from redirect result:", error);
+    });
+
     return () => unsubscribe();
-  }, [router, pathname]); // Add router and pathname to dependencies
+  }, [router, pathname]);
   
-  // This is the global loading state. It will show a skeleton loader until
-  // Firebase has determined the initial auth state. This also covers the brief
-  // moment of redirection.
   if (loading || (user && pathname === '/') || (!user && pathname !== '/')) {
      return (
         <div className="flex h-screen w-full items-center justify-center">
@@ -64,7 +65,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     );
   }
 
-
   return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;
 };
 
@@ -76,14 +76,7 @@ export const useAuth = () => {
     return context;
 };
 
-// This is a client-side hook to protect routes
-// The primary redirect logic is now in AuthProvider, but this is still a good
-// safeguard for components that absolutely require a user.
 export const useRequireAuth = () => {
   const { user, loading } = useAuth();
-  
-  // This hook no longer needs to perform redirection. It just provides the auth state.
-  // The AuthProvider handles the redirect centrally.
-
   return { user, loading };
 };

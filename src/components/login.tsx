@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import Image from 'next/image';
-import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithRedirect } from 'firebase/auth';
 import { auth } from '@/lib/firebase/firebase';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,33 +22,19 @@ export default function Login() {
     });
     
     try {
-      await signInWithPopup(auth, provider);
-      // onAuthStateChanged in AuthContext will handle the redirect.
-      // We keep isSigningIn true to prevent the button from flickering or becoming clickable again
-      // while the page is in the process of redirecting.
+      // Use signInWithRedirect instead of signInWithPopup
+      await signInWithRedirect(auth, provider);
+      // The page will redirect to Google, and then back to the app.
+      // onAuthStateChanged in AuthContext will handle the user state and redirect to the dashboard.
+      // No need to set isSigningIn to false on success, as the page is navigating away.
     } catch (error: any) {
-        if (error.code === 'auth/popup-blocked') {
-             toast({
-                variant: "destructive",
-                title: "Pop-up Blocked",
-                description: "Your browser blocked the sign-in pop-up. Please enable pop-ups for this site and try again.",
-            });
-        } else if (error.code === 'auth/cancelled-popup-request' || error.code === 'auth/popup-closed-by-user') {
-             toast({
-                variant: "destructive",
-                title: "Sign-in Canceled",
-                description: "You canceled the Google Sign-In process.",
-            });
-        }
-        else {
-            console.error("Google Sign-In Error", error);
-            toast({
-                variant: "destructive",
-                title: "Login Failed",
-                description: "An unexpected error occurred. Please try again.",
-            });
-        }
-        // If an error occurred, we must reset the button to allow the user to try again.
+        console.error("Google Sign-In Error", error);
+        toast({
+            variant: "destructive",
+            title: "Login Failed",
+            description: "An unexpected error occurred during sign-in. Please try again.",
+        });
+        // If an error occurred before redirect, we must reset the button.
         setIsSigningIn(false);
     }
   };
@@ -74,7 +60,7 @@ export default function Login() {
               className="w-full"
               disabled={isSigningIn}
             >
-              {isSigningIn ? 'Signing In...' : 'Sign in with Google'}
+              {isSigningIn ? 'Redirecting to Sign-In...' : 'Sign in with Google'}
             </Button>
             <p className="text-xs text-center text-muted-foreground mt-4 flex items-center justify-center gap-1">
                 <AlertCircle className="h-3 w-3" /> Only @agentfire.com accounts are permitted.
