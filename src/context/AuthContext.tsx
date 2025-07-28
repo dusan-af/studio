@@ -2,7 +2,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
+import { onAuthStateChanged, User, getRedirectResult } from 'firebase/auth';
 import { auth } from '@/lib/firebase/firebase';
 import { usePathname, useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -21,6 +21,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const pathname = usePathname();
 
   useEffect(() => {
+    // This handles the result of a redirect sign-in
+    getRedirectResult(auth)
+      .catch((error) => {
+        // Handle any errors from the redirect result, e.g., user closing window
+        console.error("Error getting redirect result:", error);
+      });
+
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setLoading(false);
@@ -41,6 +48,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [user, loading, pathname, router]);
   
+  // This logic ensures that we show a full-screen loader during the initial auth check
+  // or while a redirect is pending. This prevents flashing the wrong page.
   if (loading || (user && pathname === '/') || (!user && pathname !== '/')) {
      return (
         <div className="flex h-screen w-full items-center justify-center">
