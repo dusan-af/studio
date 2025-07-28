@@ -17,7 +17,10 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 // Set persistence to session to handle incognito mode better
-setPersistence(auth, browserSessionPersistence);
+// This should be called only once, right after auth is initialized.
+if (typeof window !== 'undefined') {
+  setPersistence(auth, browserSessionPersistence);
+}
 
 
 export { app, auth, db };
