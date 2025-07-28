@@ -2,7 +2,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { onAuthStateChanged, User, getRedirectResult } from 'firebase/auth';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth } from '@/lib/firebase/firebase';
 import { usePathname, useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -26,39 +26,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setLoading(false);
     });
 
-    // Handle the redirect result from Google Sign-In
-    getRedirectResult(auth).catch((error) => {
-      // Handle errors from the redirect.
-      console.error("Error from redirect result:", error);
-    });
-
     return () => unsubscribe();
   }, []);
 
-  // This effect handles the redirection logic based on auth state.
   useEffect(() => {
-    // We don't want to redirect while the initial user check is happening.
     if (loading) {
       return;
     }
 
-    if (user) {
-      // If the user is logged in and on the login page, redirect to dashboard.
-      if (pathname === '/') {
-        router.push('/dashboard');
-      }
-    } else {
-      // If the user is not logged in and not on the login page, redirect there.
-      if (pathname !== '/') {
-        router.push('/');
-      }
+    if (user && pathname === '/') {
+      router.push('/dashboard');
+    } else if (!user && pathname !== '/') {
+      router.push('/');
     }
   }, [user, loading, pathname, router]);
   
-  // This is the crucial part. We show a full-page loader if:
-  // 1. We are still performing the initial auth check.
-  // 2. A redirect is pending (e.g., a logged-in user is on '/' or a logged-out user is not on '/').
-  // This prevents rendering the wrong page and getting "stuck".
   if (loading || (user && pathname === '/') || (!user && pathname !== '/')) {
      return (
         <div className="flex h-screen w-full items-center justify-center">
@@ -78,7 +60,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     );
   }
 
-  // Only once we're sure the user is on the correct page for their auth state, we render the app.
   return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;
 };
 
