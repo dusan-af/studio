@@ -17,19 +17,35 @@ const AuthContext = createContext<AuthContextType>({ user: null, loading: true }
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
       setLoading(false);
+      
+      // Centralized redirect logic
+      if (currentUser) {
+        // If user is logged in and on the homepage, redirect to dashboard.
+        if (pathname === '/') {
+          router.push('/dashboard');
+        }
+      } else {
+        // If user is not logged in and not on the homepage, redirect to homepage.
+        if (pathname !== '/') {
+          router.push('/');
+        }
+      }
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [router, pathname]); // Add router and pathname to dependencies
   
   // This is the global loading state. It will show a skeleton loader until
-  // Firebase has determined the initial auth state.
-  if (loading) {
+  // Firebase has determined the initial auth state. This also covers the brief
+  // moment of redirection.
+  if (loading || (user && pathname === '/') || (!user && pathname !== '/')) {
      return (
         <div className="flex h-screen w-full items-center justify-center">
             <div className="w-full max-w-4xl p-4">
@@ -61,18 +77,13 @@ export const useAuth = () => {
 };
 
 // This is a client-side hook to protect routes
+// The primary redirect logic is now in AuthProvider, but this is still a good
+// safeguard for components that absolutely require a user.
 export const useRequireAuth = () => {
   const { user, loading } = useAuth();
-  const router = useRouter();
-  const pathname = usePathname();
-
-  useEffect(() => {
-    // If loading is finished and there's no user, redirect to login page.
-    // We also make sure we are not already on the login page to avoid a redirect loop.
-    if (!loading && !user && pathname !== '/') {
-      router.push('/');
-    }
-  }, [user, loading, router, pathname]);
+  
+  // This hook no longer needs to perform redirection. It just provides the auth state.
+  // The AuthProvider handles the redirect centrally.
 
   return { user, loading };
 };

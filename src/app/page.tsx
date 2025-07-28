@@ -8,15 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Home() {
   const { user, loading } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    // If loading has finished and there's a user, redirect to dashboard.
-    if (!loading && user) {
-      router.push('/dashboard');
-    }
-  }, [user, loading, router]);
-
+  
   // While checking auth state, or if a user is found and we are about to redirect,
   // show a loader. This prevents the Login component from flashing unnecessarily.
   if (loading || user) {
