@@ -15,8 +15,9 @@ import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, 
 import { useToast } from "@/hooks/use-toast";
 import GmailInstructions from "./gmail-instructions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { auth, db } from "@/lib/firebase/firebase";
+import { auth, db, storage } from "@/lib/firebase/firebase";
 import { collection, doc, setDoc, getDocs, deleteDoc, addDoc, serverTimestamp, query, orderBy } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { useAuth } from "@/context/AuthContext";
@@ -240,16 +241,33 @@ export default function SignatureGenerator() {
     }
   }
 
-  const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (!user) return;
     const file = event.target.files?.[0];
     if (file && (file.type === "image/jpeg" || file.type === "image/png")) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64String = reader.result as string;
-        setValue("photoUrl", base64String, { shouldValidate: true });
-        setProfilePhoto(base64String);
-      };
-      reader.readAsDataURL(file);
+      setIsUploading(true);
+      try {
+        const storageRef = ref(storage, `profile-photos/${user.uid}/${file.name}`);
+        const uploadResult = await uploadBytes(storageRef, file);
+        const downloadUrl = await getDownloadURL(uploadResult.ref);
+
+        setValue("photoUrl", downloadUrl, { shouldValidate: true });
+        setProfilePhoto(downloadUrl);
+        toast({
+          title: "Photo Uploaded!",
+          description: "Your new profile photo has been uploaded successfully.",
+        });
+
+      } catch (error) {
+        console.error("Error uploading photo:", error);
+        toast({
+          variant: "destructive",
+          title: "Upload Failed",
+          description: "Could not upload your photo. Please try again.",
+        });
+      } finally {
+        setIsUploading(false);
+      }
     } else if (file) {
       toast({
         variant: "destructive",
@@ -559,11 +577,11 @@ export default function SignatureGenerator() {
                     <TabsContent value="upload" className="mt-4">
                       <div className="flex items-center gap-4">
                         <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center"><User className="h-8 w-8 text-muted-foreground"/></div>
-                        <Button asChild variant="outline">
+                        <Button asChild variant="outline" disabled={isUploading}>
                             <label htmlFor="photo-upload" className="cursor-pointer">
-                                <Upload className="mr-2 h-4 w-4" />
-                                Upload Image
-                                <input id="photo-upload" type="file" accept="image/png, image/jpeg" className="sr-only" onChange={handlePhotoUpload} />
+                                {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                {isUploading ? 'Uploading...' : 'Upload Image'}
+                                <input id="photo-upload" type="file" accept="image/png, image/jpeg" className="sr-only" onChange={handlePhotoUpload} disabled={isUploading} />
                             </label>
                         </Button>
                       </div>
@@ -631,13 +649,15 @@ export default function SignatureGenerator() {
                     </div>
                      <div className="flex flex-wrap gap-2">
                         <Button onClick={handleSaveSignature} variant="outline" disabled={isSaving}>
-                            <Save className="mr-2 h-4 w-4" /> {isSaving ? 'Saving...' : (selectedSignatureId ? 'Update Signature' : 'Save Signature')}
+                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                            {isSaving ? 'Saving...' : (selectedSignatureId ? 'Update Signature' : 'Save Signature')}
                         </Button>
                          {selectedSignatureId && (
                              <AlertDialog>
                                 <AlertDialogTrigger asChild>
                                     <Button variant="destructive" disabled={isDeleting}>
-                                        <Trash2 className="mr-2 h-4 w-4" /> {isDeleting ? 'Deleting...' : 'Delete'}
+                                        {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+                                        {isDeleting ? 'Deleting...' : 'Delete'}
                                     </Button>
                                 </AlertDialogTrigger>
                                 <AlertDialogContent>
@@ -683,3 +703,6 @@ export default function SignatureGenerator() {
 
     
 
+
+
+    
