@@ -11,12 +11,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut, PlusCircle, Phone } from "lucide-react";
+import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut, PlusCircle, Phone, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import GmailInstructions from "./gmail-instructions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { auth, db } from "@/lib/firebase/firebase";
+import { auth, db, storage } from "@/lib/firebase/firebase";
 import { collection, doc, setDoc, getDocs, deleteDoc, addDoc, serverTimestamp, query, orderBy } from "firebase/firestore";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { useAuth } from "@/context/AuthContext";
@@ -75,7 +76,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
             <tr>
               {photo && (
                 <td style={{ paddingRight: '15px', verticalAlign: 'top' }}>
-                  <img src={photo} alt="Profile" width="100" height="100" style={{ borderRadius: '50%', width: '100px', height: '100px', objectFit: 'cover' }} />
+                  <img src={photo} alt="Profile" width="100" height="100" style={{ borderRadius: '50%', width: '100px', height: '100px', objectFit: 'cover' }} crossOrigin="anonymous" />
                 </td>
               )}
               <td style={{ verticalAlign: 'top' }}>
@@ -149,6 +150,7 @@ export default function SignatureGenerator() {
   const router = useRouter();
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const { user, loading: authLoading } = useAuth();
   const [isFormLoading, setIsFormLoading] = useState(true);
 
@@ -239,16 +241,39 @@ export default function SignatureGenerator() {
     }
   }
 
-  const handlePhotoUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (!user) return;
     const file = event.target.files?.[0];
     if (file && (file.type === "image/jpeg" || file.type === "image/png")) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const result = reader.result as string;
-        setProfilePhoto(result);
-        setValue("photoUrl", result, { shouldValidate: true });
-      };
-      reader.readAsDataURL(file);
+      setIsUploading(true);
+      toast({
+          title: "Uploading photo...",
+          description: "Please wait while your image is being uploaded."
+      });
+      try {
+        const filePath = `profile-photos/${user.uid}_${Date.now()}_${file.name}`;
+        const storageRef = ref(storage, filePath);
+        const snapshot = await uploadBytes(storageRef, file);
+        const downloadURL = await getDownloadURL(snapshot.ref);
+        
+        setValue("photoUrl", downloadURL, { shouldValidate: true });
+        setProfilePhoto(downloadURL); // Update preview immediately
+        
+        toast({
+          title: "Upload Complete!",
+          description: "Your photo has been successfully uploaded.",
+        });
+
+      } catch (error) {
+        console.error("Error uploading image:", error);
+        toast({
+          variant: "destructive",
+          title: "Upload Failed",
+          description: "Could not upload the image. Please try again.",
+        });
+      } finally {
+        setIsUploading(false);
+      }
     } else if (file) {
       toast({
         variant: "destructive",
@@ -552,16 +577,17 @@ export default function SignatureGenerator() {
                 ) : (
                   <Tabs defaultValue="upload" className="w-full">
                     <TabsList className="grid w-full grid-cols-2">
-                      <TabsTrigger value="upload">Upload</TabsTrigger>
-                      <TabsTrigger value="link">From Link</TabsTrigger>
+                      <TabsTrigger value="upload" disabled={isUploading}>Upload</TabsTrigger>
+                      <TabsTrigger value="link" disabled={isUploading}>From Link</TabsTrigger>
                     </TabsList>
                     <TabsContent value="upload" className="mt-4">
                       <div className="flex items-center gap-4">
                         <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center"><User className="h-8 w-8 text-muted-foreground"/></div>
-                        <Button asChild variant="outline">
+                        <Button asChild variant="outline" disabled={isUploading}>
                             <label htmlFor="photo-upload" className="cursor-pointer">
-                                <Upload className="mr-2 h-4 w-4" /> Upload Image
-                                <input id="photo-upload" type="file" accept="image/png, image/jpeg" className="sr-only" onChange={handlePhotoUpload}/>
+                                {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                                {isUploading ? 'Uploading...' : 'Upload Image'}
+                                <input id="photo-upload" type="file" accept="image/png, image/jpeg" className="sr-only" onChange={handlePhotoUpload} disabled={isUploading}/>
                             </label>
                         </Button>
                       </div>
@@ -569,7 +595,7 @@ export default function SignatureGenerator() {
                     <TabsContent value="link" className="mt-4 space-y-2">
                       <div className="relative">
                         <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input {...register("photoUrl")} placeholder="https://example.com/photo.png" className="pl-9" />
+                        <Input {...register("photoUrl")} placeholder="https://example.com/photo.png" className="pl-9" disabled={isUploading}/>
                       </div>
                     </TabsContent>
                   </Tabs>
@@ -678,3 +704,5 @@ export default function SignatureGenerator() {
     </div>
   );
 }
+
+    
