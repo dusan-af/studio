@@ -244,9 +244,19 @@ export default function SignatureGenerator() {
   const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     if (!user) return;
     const file = event.target.files?.[0];
-    if (file && (file.type === "image/jpeg" || file.type === "image/png")) {
-      setIsUploading(true);
-      try {
+    if (!file) return;
+
+    if (file.type !== "image/jpeg" && file.type !== "image/png") {
+        toast({
+            variant: "destructive",
+            title: "Invalid File Type",
+            description: "Please upload a JPEG or PNG image.",
+        });
+        return;
+    }
+
+    setIsUploading(true);
+    try {
         const storageRef = ref(storage, `profile-photos/${user.uid}/${file.name}`);
         const uploadResult = await uploadBytes(storageRef, file);
         const downloadUrl = await getDownloadURL(uploadResult.ref);
@@ -258,22 +268,15 @@ export default function SignatureGenerator() {
           description: "Your new profile photo has been uploaded successfully.",
         });
 
-      } catch (error) {
+    } catch (error) {
         console.error("Error uploading photo:", error);
         toast({
-          variant: "destructive",
-          title: "Upload Failed",
-          description: "Could not upload your photo. Please try again.",
+            variant: "destructive",
+            title: "Upload Failed",
+            description: "Could not upload your photo. Please check storage rules and try again.",
         });
-      } finally {
+    } finally {
         setIsUploading(false);
-      }
-    } else if (file) {
-      toast({
-        variant: "destructive",
-        title: "Invalid File Type",
-        description: "Please upload a JPEG or PNG image.",
-      });
     }
   };
   
@@ -704,5 +707,7 @@ export default function SignatureGenerator() {
     
 
 
+
+    
 
     
