@@ -12,6 +12,7 @@ export default function Home() {
   const router = useRouter();
 
   useEffect(() => {
+    // If auth state is not loading and a user is logged in, redirect to the dashboard.
     if (!loading && user) {
       router.push('/dashboard');
     }

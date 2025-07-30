@@ -13,7 +13,9 @@ import { useRouter } from "next/navigation";
 
 export default function Login() {
   const { toast } = useToast();
-  const [isSigningIn, setIsSigningIn] = useState(true); // Start as true to handle redirect
+  // Start in a 'signing in' state to handle the redirect flow correctly.
+  // This prevents the user from trying to click the login button while auth state is being resolved.
+  const [isSigningIn, setIsSigningIn] = useState(true); 
   const router = useRouter();
 
   useEffect(() => {
@@ -25,17 +27,20 @@ export default function Login() {
         
         // If `result` is not null, it means the user has just been redirected
         // back from the Google sign-in page. The onAuthStateChanged listener
-        // will handle the user state update.
+        // in AuthContext will handle the user state update and the page redirect.
         if (result) {
-           // User is signed in. The parent component will handle the redirect to dashboard.
+           // User is signed in. The parent component (page.tsx) will handle the redirect to dashboard.
+           // We keep isSigningIn true to show the loading state.
         } else {
             // No redirect result, check current auth state
             const unsubscribe = onAuthStateChanged(auth, (user: User | null) => {
                 if (user) {
-                    // User is already signed in, let parent component redirect
+                    // User is already signed in, let parent component redirect.
+                    // Keep isSigningIn true to show loading state.
+                } else {
+                    // If no user, we are ready for a new login attempt.
+                    setIsSigningIn(false);
                 }
-                // If no user, we are ready for a new login attempt.
-                setIsSigningIn(false);
                 unsubscribe(); // We only need to check this once on initial load
             });
         }
