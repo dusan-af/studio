@@ -56,8 +56,6 @@ type SignatureFormData = z.infer<typeof schema>;
 type StoredSignatureData = SignatureFormData & { id: string; createdAt?: any };
 
 const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureFormData>, photo: string | null }) => {
-    const signatureRef = useRef<HTMLDivElement>(null);
-  
     const inlineLinksIds = ["demo", "booking", "support"];
     const singleLinks = optionalLinksConfig.filter(link => !inlineLinksIds.includes(link.id));
     const inlineLinks = optionalLinksConfig.filter(link => inlineLinksIds.includes(link.id));
@@ -69,7 +67,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
     });
 
     return (
-      <div ref={signatureRef} className="bg-white p-4 rounded-lg shadow-inner text-sm" style={{ fontFamily: 'Arial, sans-serif', color: '#222222' }}>
+      <div className="bg-white p-4 rounded-lg shadow-inner text-sm" style={{ fontFamily: 'Arial, sans-serif', color: '#222222' }}>
         <table cellPadding="0" cellSpacing="0" style={{ borderCollapse: 'collapse' }}>
           <tbody>
             <tr>
@@ -141,6 +139,13 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
     );
 });
 SignaturePreview.displayName = 'SignaturePreview';
+
+const MemoizedSignaturePreview = React.memo(({ forwardedRef, ...props }: { forwardedRef: React.Ref<HTMLDivElement>, data: Partial<SignatureFormData>, photo: string | null }) => (
+  <div ref={forwardedRef}>
+      <SignaturePreview {...props} />
+  </div>
+));
+MemoizedSignaturePreview.displayName = "MemoizedSignaturePreview";
 
 
 export default function SignatureGenerator() {
@@ -241,6 +246,18 @@ export default function SignatureGenerator() {
     }
   }
 
+  const transformUrl = (url: string): string => {
+    const firebaseStorageBase = "https://firebasestorage.googleapis.com/v0/b/agentfire-signature-blaze.firebasestorage.app/o/";
+    const customDomainBase = "https://signatures.agentfire.com/";
+
+    if (url.startsWith(firebaseStorageBase)) {
+      const pathAndQuery = url.substring(firebaseStorageBase.length);
+      const path = pathAndQuery.split("?")[0];
+      return `${customDomainBase}${path}`;
+    }
+    return url;
+  };
+  
   const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     if (!user) return;
     const file = event.target.files?.[0];
@@ -260,9 +277,11 @@ export default function SignatureGenerator() {
         const storageRef = ref(storage, `profile-photos/${user.uid}/${file.name}`);
         const uploadResult = await uploadBytes(storageRef, file);
         const downloadUrl = await getDownloadURL(uploadResult.ref);
+        
+        const finalUrl = transformUrl(downloadUrl);
 
-        setValue("photoUrl", downloadUrl, { shouldValidate: true });
-        setProfilePhoto(downloadUrl);
+        setValue("photoUrl", finalUrl, { shouldValidate: true });
+        setProfilePhoto(finalUrl);
         toast({
           title: "Photo Uploaded!",
           description: "Your new profile photo has been uploaded successfully.",
@@ -462,11 +481,6 @@ export default function SignatureGenerator() {
     setValue("phoneNumber", formattedPhoneNumber, { shouldValidate: true });
   };
   
-  const MemoizedSignaturePreview = useCallback(() => (
-    <div ref={signaturePreviewRef}>
-        <SignaturePreview data={formData} photo={profilePhoto} />
-    </div>
-  ), [formData, profilePhoto]);
 
   if (authLoading || isFormLoading) {
       return (
@@ -592,7 +606,12 @@ export default function SignatureGenerator() {
                     <TabsContent value="link" className="mt-4 space-y-2">
                       <div className="relative">
                         <LinkIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input {...register("photoUrl")} placeholder="https://example.com/photo.png" className="pl-9" />
+                        <Input 
+                          {...register("photoUrl")} 
+                          placeholder="https://example.com/photo.png" 
+                          className="pl-9"
+                          onBlur={(e) => setValue("photoUrl", transformUrl(e.target.value), { shouldValidate: true })}
+                        />
                       </div>
                     </TabsContent>
                   </Tabs>
@@ -683,7 +702,7 @@ export default function SignatureGenerator() {
             </CardHeader>
             <CardContent>
               <div className="p-4 rounded-md border bg-muted mb-4">
-                <MemoizedSignaturePreview />
+                <MemoizedSignaturePreview forwardedRef={signaturePreviewRef} data={formData} photo={profilePhoto} />
               </div>
                <div className="flex flex-col sm:flex-row gap-2 w-full">
                   <Button onClick={handleCopySignature} className="flex-1">
@@ -705,11 +724,3 @@ export default function SignatureGenerator() {
 }
 
     
-
-
-
-    
-
-    
-
-
