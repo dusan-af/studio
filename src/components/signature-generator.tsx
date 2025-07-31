@@ -1,3 +1,4 @@
+
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
@@ -74,7 +75,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
             <tr>
               {photo && (
                 <td style={{ paddingRight: '15px', verticalAlign: 'top' }}>
-                  <img src={photo} alt="Profile" width="100" height="100" style={{ borderRadius: '50%', width: '100px', height: '100px', objectFit: 'cover' }} crossOrigin="anonymous" />
+                  <img src={photo} alt="Profile" width="100" height="100" style={{ borderRadius: '50%', width: '100px', height: '100px', objectFit: 'cover' }} />
                 </td>
               )}
               <td style={{ verticalAlign: 'top' }}>
@@ -709,3 +710,4 @@ export default function SignatureGenerator() {
     
 
     
+
