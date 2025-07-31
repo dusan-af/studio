@@ -26,7 +26,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { getSanitizedHtml } from "@/app/actions";
 import { deleteImageByUrl } from "@/lib/firebase/storage";
-import 'react-photo-view/dist/react-photo-view.css';
 
 
 const optionalLinksConfig = [
@@ -669,26 +668,27 @@ export default function SignatureGenerator() {
                     </TabsContent>
                     <TabsContent value="gallery" className="mt-4">
                       {isGalleryLoading ? (
-                         <div className="grid grid-cols-4 gap-2">
-                            <Skeleton className="h-20 w-full" />
-                            <Skeleton className="h-20 w-full" />
-                            <Skeleton className="h-20 w-full" />
-                            <Skeleton className="h-20 w-full" />
+                         <div className="grid grid-cols-5 gap-2">
+                            <Skeleton className="h-16 w-full" />
+                            <Skeleton className="h-16 w-full" />
+                            <Skeleton className="h-16 w-full" />
+                            <Skeleton className="h-16 w-full" />
+                            <Skeleton className="h-16 w-full" />
                          </div>
                       ) : galleryImages.length > 0 ? (
-                        <div className="grid grid-cols-4 gap-2 max-h-72 overflow-y-auto pr-2">
+                        <div className="grid grid-cols-5 gap-2 max-h-72 overflow-y-auto pr-2">
                             {galleryImages.map((url) => (
                                 <div key={url} className="relative group aspect-square">
                                     <Image
                                         src={url}
                                         alt="Gallery image"
-                                        width={80}
-                                        height={80}
-                                        className={`w-full h-full object-cover rounded-md cursor-pointer border-2 transition-all ${
+                                        layout="fill"
+                                        className={cn(
+                                            'object-cover rounded-md cursor-pointer border-2 transition-all',
                                             photoUrl === url 
                                             ? 'border-primary' 
                                             : 'border-transparent grayscale opacity-60 hover:opacity-100 hover:grayscale-0'
-                                        }`}
+                                        )}
                                         onClick={() => setValue("photoUrl", url, { shouldValidate: true })}
                                     />
                                     <div className="absolute inset-0 bg-black/60 rounded-md flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -838,5 +838,7 @@ export default function SignatureGenerator() {
     </div>
   );
 }
+
+    
 
     
