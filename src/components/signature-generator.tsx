@@ -162,12 +162,27 @@ export default function SignatureGenerator() {
   const [signatures, setSignatures] = useState<StoredSignatureData[]>([]);
   const [selectedSignatureId, setSelectedSignatureId] = useState<string | null>(null);
 
+  const convertFirebaseUrl = (url: string | null | undefined): string => {
+    if (!url) return "";
+    try {
+      if (url.includes("firebasestorage.googleapis.com")) {
+        const decodedUrl = decodeURIComponent(url);
+        const path = decodedUrl.split('/o/')[1].split('?')[0];
+        return `https://signatures.agentfire.com/${path}`;
+      }
+    } catch (e) {
+        console.error("Failed to convert Firebase URL", e);
+        return url; // return original url on error
+    }
+    return url;
+  };
+
   const defaultFormValues: SignatureFormData = useMemo(() => ({
       signatureName: "My Signature",
       fullName: user?.displayName || "",
       title: "",
       phoneNumber: "",
-      photoUrl: user?.photoURL || "",
+      photoUrl: convertFirebaseUrl(user?.photoURL),
       ...optionalLinksConfig.reduce((acc, link) => {
         acc[link.id] = false;
         if (link.isCustom) {
@@ -195,7 +210,7 @@ export default function SignatureGenerator() {
       const querySnapshot = await getDocs(q);
       const fetchedSignatures = querySnapshot.docs.map(doc => {
         const data = doc.data() as StoredSignatureData;
-        return { ...data, id: doc.id };
+        return { ...data, id: doc.id, photoUrl: convertFirebaseUrl(data.photoUrl) };
       });
       setSignatures(fetchedSignatures);
 
@@ -241,8 +256,12 @@ export default function SignatureGenerator() {
     if (id) {
         const signature = signatures.find(s => s.id === id);
         if (signature) {
-            reset(signature);
-            setProfilePhoto(signature.photoUrl);
+            const transformedSignature = {
+                ...signature,
+                photoUrl: convertFirebaseUrl(signature.photoUrl)
+            }
+            reset(transformedSignature);
+            setProfilePhoto(transformedSignature.photoUrl);
         }
     } else { // "Create New" selected
         reset(defaultFormValues);
@@ -269,9 +288,10 @@ export default function SignatureGenerator() {
         const storageRef = ref(storage, `profile-photos/${user.uid}/${file.name}`);
         const uploadResult = await uploadBytes(storageRef, file);
         const downloadUrl = await getDownloadURL(uploadResult.ref);
+        const finalUrl = convertFirebaseUrl(downloadUrl);
         
-        setValue("photoUrl", downloadUrl, { shouldValidate: true });
-        setProfilePhoto(downloadUrl);
+        setValue("photoUrl", finalUrl, { shouldValidate: true });
+        setProfilePhoto(finalUrl);
         toast({
           title: "Photo Uploaded!",
           description: "Your new profile photo has been uploaded successfully.",
@@ -600,7 +620,7 @@ export default function SignatureGenerator() {
                           {...register("photoUrl")} 
                           placeholder="https://example.com/photo.png" 
                           className="pl-9"
-                          onBlur={(e) => setValue("photoUrl", e.target.value, { shouldValidate: true })}
+                          onBlur={(e) => setValue("photoUrl", convertFirebaseUrl(e.target.value), { shouldValidate: true })}
                         />
                       </div>
                     </TabsContent>
@@ -712,5 +732,3 @@ export default function SignatureGenerator() {
     </div>
   );
 }
-
-    
