@@ -1,6 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Settings, PenSquare, Save, Copy } from "lucide-react";
+import { Settings, PenSquare, Save, Copy, MousePointerClick } from "lucide-react";
 
 export default function GmailInstructions() {
   return (
@@ -44,11 +44,22 @@ export default function GmailInstructions() {
               After clicking the <span className="font-semibold text-foreground">"Copy Signature"</span> button on this page, simply paste (Ctrl+V or Cmd+V) into the signature box in Gmail. It will appear with all formatting intact.
             </AccordionContent>
           </AccordionItem>
-          <AccordionItem value="item-4">
+           <AccordionItem value="item-4">
+            <AccordionTrigger>
+              <div className="flex items-center gap-3">
+                 <div className="bg-primary/10 text-primary p-2 rounded-md"><MousePointerClick className="h-5 w-5" /></div>
+                <span>Step 4: Set Signature Defaults</span>
+              </div>
+            </AccordionTrigger>
+            <AccordionContent className="pl-12 text-muted-foreground">
+              Below the signature editor, use the dropdown menus for <span className="font-semibold text-foreground">"FOR NEW EMAILS USE"</span> and <span className="font-semibold text-foreground">"ON REPLY/FORWARD USE"</span> to select your newly created signature.
+            </AccordionContent>
+          </AccordionItem>
+          <AccordionItem value="item-5">
             <AccordionTrigger>
               <div className="flex items-center gap-3">
                  <div className="bg-primary/10 text-primary p-2 rounded-md"><Save className="h-5 w-5" /></div>
-                <span>Step 4: Save Changes</span>
+                <span>Step 5: Save Changes</span>
               </div>
             </AccordionTrigger>
             <AccordionContent className="pl-12 text-muted-foreground">
