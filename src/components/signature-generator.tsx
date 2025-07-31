@@ -162,12 +162,25 @@ export default function SignatureGenerator() {
   const [signatures, setSignatures] = useState<StoredSignatureData[]>([]);
   const [selectedSignatureId, setSelectedSignatureId] = useState<string | null>(null);
 
+  const transformUrl = useCallback((url: string): string => {
+    if (!url) return "";
+    const firebaseStorageBase = "https://firebasestorage.googleapis.com/v0/b/agentfire-signature-blaze.appspot.com/o/";
+    const customDomainBase = "https://signatures.agentfire.com/";
+
+    if (url.startsWith(firebaseStorageBase)) {
+      const pathAndQuery = url.substring(firebaseStorageBase.length);
+      const decodedPath = decodeURIComponent(pathAndQuery.split("?")[0]);
+      return `${customDomainBase}${decodedPath}`;
+    }
+    return url;
+  }, []);
+
   const defaultFormValues: SignatureFormData = useMemo(() => ({
       signatureName: "My Signature",
       fullName: user?.displayName || "",
       title: "",
       phoneNumber: "",
-      photoUrl: user?.photoURL || "",
+      photoUrl: transformUrl(user?.photoURL || ""),
       ...optionalLinksConfig.reduce((acc, link) => {
         acc[link.id] = false;
         if (link.isCustom) {
@@ -175,7 +188,7 @@ export default function SignatureGenerator() {
         }
         return acc;
       }, {} as Record<string, any>),
-  }), [user]);
+  }), [user, transformUrl]);
 
   const { register, control, watch, formState: { errors }, trigger, setValue, reset } = useForm<SignatureFormData>({
     resolver: zodResolver(schema),
@@ -186,20 +199,6 @@ export default function SignatureGenerator() {
   const formData = watch();
   const photoUrl = watch("photoUrl");
 
-  const transformUrl = useCallback((url: string): string => {
-    if (!url) return "";
-    const firebaseStorageBase = "https://firebasestorage.googleapis.com/v0/b/agentfire-signature-blaze.appspot.com/o/";
-    const customDomainBase = "https://signatures.agentfire.com/";
-
-    if (url.startsWith(firebaseStorageBase)) {
-      const pathAndQuery = url.substring(firebaseStorageBase.length);
-      // Decode the URL component (e.g., %2F becomes /) and then remove the query string
-      const decodedPath = decodeURIComponent(pathAndQuery.split("?")[0]);
-      return `${customDomainBase}${decodedPath}`;
-    }
-    return url;
-  }, []);
-
   const fetchSignatures = useCallback(async () => {
     if (!user) return;
     setIsFormLoading(true);
@@ -209,8 +208,7 @@ export default function SignatureGenerator() {
       const querySnapshot = await getDocs(q);
       const fetchedSignatures = querySnapshot.docs.map(doc => {
         const data = doc.data() as StoredSignatureData;
-        // Transform the photoUrl on fetch
-        return { id: doc.id, ...data, photoUrl: transformUrl(data.photoUrl) };
+        return { ...data, id: doc.id, photoUrl: transformUrl(data.photoUrl) };
       });
       setSignatures(fetchedSignatures);
 
@@ -222,9 +220,7 @@ export default function SignatureGenerator() {
       } else {
         setSelectedSignatureId(null);
         reset(defaultFormValues);
-        const transformedPhotoUrl = transformUrl(user.photoURL || "");
-        setProfilePhoto(transformedPhotoUrl);
-        setValue("photoUrl", transformedPhotoUrl);
+        setProfilePhoto(defaultFormValues.photoUrl);
       }
     } catch (error) {
       console.error("Error fetching signatures:", error);
@@ -236,7 +232,7 @@ export default function SignatureGenerator() {
     } finally {
       setIsFormLoading(false);
     }
-  }, [user, reset, toast, defaultFormValues, transformUrl, setValue]);
+  }, [user, reset, toast, defaultFormValues, transformUrl]);
 
   useEffect(() => {
     if (user && !authLoading) {
@@ -263,9 +259,7 @@ export default function SignatureGenerator() {
         }
     } else { // "Create New" selected
         reset(defaultFormValues);
-        const transformedPhotoUrl = transformUrl(user?.photoURL || "");
-        setProfilePhoto(transformedPhotoUrl);
-        setValue("photoUrl", transformedPhotoUrl);
+        setProfilePhoto(defaultFormValues.photoUrl);
     }
   }
 
@@ -733,7 +727,5 @@ export default function SignatureGenerator() {
     </div>
   );
 }
-
-    
 
     
