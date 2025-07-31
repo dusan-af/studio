@@ -26,6 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { getSanitizedHtml } from "@/app/actions";
 import { deleteImageByUrl } from "@/lib/firebase/storage";
+import { cn } from "@/lib/utils";
 
 
 const optionalLinksConfig = [
@@ -838,7 +839,3 @@ export default function SignatureGenerator() {
     </div>
   );
 }
-
-    
-
-    
