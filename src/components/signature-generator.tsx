@@ -186,6 +186,20 @@ export default function SignatureGenerator() {
   const formData = watch();
   const photoUrl = watch("photoUrl");
 
+  const transformUrl = useCallback((url: string): string => {
+    if (!url) return "";
+    const firebaseStorageBase = "https://firebasestorage.googleapis.com/v0/b/agentfire-signature-blaze.appspot.com/o/";
+    const customDomainBase = "https://signatures.agentfire.com/";
+
+    if (url.startsWith(firebaseStorageBase)) {
+      const pathAndQuery = url.substring(firebaseStorageBase.length);
+      // Decode the URL component (e.g., %2F becomes /) and then remove the query string
+      const decodedPath = decodeURIComponent(pathAndQuery.split("?")[0]);
+      return `${customDomainBase}${decodedPath}`;
+    }
+    return url;
+  }, []);
+
   const fetchSignatures = useCallback(async () => {
     if (!user) return;
     setIsFormLoading(true);
@@ -193,8 +207,13 @@ export default function SignatureGenerator() {
       const signaturesRef = collection(db, "users", user.uid, "signatures");
       const q = query(signaturesRef, orderBy("createdAt", "desc"));
       const querySnapshot = await getDocs(q);
-      const fetchedSignatures = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as StoredSignatureData));
+      const fetchedSignatures = querySnapshot.docs.map(doc => {
+        const data = doc.data() as StoredSignatureData;
+        // Transform the photoUrl on fetch
+        return { id: doc.id, ...data, photoUrl: transformUrl(data.photoUrl) };
+      });
       setSignatures(fetchedSignatures);
+
       if (fetchedSignatures.length > 0) {
         const currentSignature = fetchedSignatures[0];
         setSelectedSignatureId(currentSignature.id);
@@ -203,7 +222,9 @@ export default function SignatureGenerator() {
       } else {
         setSelectedSignatureId(null);
         reset(defaultFormValues);
-        setProfilePhoto(user.photoURL || null);
+        const transformedPhotoUrl = transformUrl(user.photoURL || "");
+        setProfilePhoto(transformedPhotoUrl);
+        setValue("photoUrl", transformedPhotoUrl);
       }
     } catch (error) {
       console.error("Error fetching signatures:", error);
@@ -215,7 +236,7 @@ export default function SignatureGenerator() {
     } finally {
       setIsFormLoading(false);
     }
-  }, [user, reset, toast, defaultFormValues]);
+  }, [user, reset, toast, defaultFormValues, transformUrl, setValue]);
 
   useEffect(() => {
     if (user && !authLoading) {
@@ -242,22 +263,12 @@ export default function SignatureGenerator() {
         }
     } else { // "Create New" selected
         reset(defaultFormValues);
-        setProfilePhoto(user?.photoURL || null);
+        const transformedPhotoUrl = transformUrl(user?.photoURL || "");
+        setProfilePhoto(transformedPhotoUrl);
+        setValue("photoUrl", transformedPhotoUrl);
     }
   }
 
-  const transformUrl = (url: string): string => {
-    const firebaseStorageBase = "https://firebasestorage.googleapis.com/v0/b/agentfire-signature-blaze.firebasestorage.app/o/";
-    const customDomainBase = "https://signatures.agentfire.com/";
-
-    if (url.startsWith(firebaseStorageBase)) {
-      const pathAndQuery = url.substring(firebaseStorageBase.length);
-      const path = pathAndQuery.split("?")[0];
-      return `${customDomainBase}${path}`;
-    }
-    return url;
-  };
-  
   const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     if (!user) return;
     const file = event.target.files?.[0];
@@ -722,5 +733,7 @@ export default function SignatureGenerator() {
     </div>
   );
 }
+
+    
 
     
