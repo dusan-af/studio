@@ -5,18 +5,19 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import Image from 'next/image';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut, PlusCircle, Phone, Loader2 } from "lucide-react";
+import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut, PlusCircle, Phone, Loader2, ImageIcon, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import GmailInstructions from "./gmail-instructions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { auth, db, storage } from "@/lib/firebase/firebase";
 import { collection, doc, setDoc, getDocs, deleteDoc, addDoc, serverTimestamp, query, orderBy, where } from "firebase/firestore";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytes, getDownloadURL, listAll } from "firebase/storage";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { useAuth } from "@/context/AuthContext";
@@ -24,6 +25,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { getSanitizedHtml } from "@/app/actions";
+import { deleteImageByUrl } from "@/lib/firebase/storage";
+import { PhotoProvider, PhotoView } from 'react-photo-view';
+import 'react-photo-view/dist/react-photo-view.css';
+
 
 const optionalLinksConfig = [
   { id: "referral", emoji: "👉", text: "Refer a Friend, Get a Free Month!", defaultUrl: "https://agentfire.com/referral-program/", isCustom: false },
@@ -40,7 +45,7 @@ const schema = z.object({
   fullName: z.string().min(1, "Full name is required."),
   title: z.string().min(1, "Title is required."),
   phoneNumber: z.string().optional(),
-  photoUrl: z.string().min(1, "Profile photo is required."),
+  photoUrl: z.string().optional(),
   ...optionalLinksConfig.reduce((acc, link) => {
     acc[link.id] = z.boolean();
     if (link.isCustom) {
@@ -73,7 +78,7 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
             <tr>
               {photo && (
                 <td style={{ paddingRight: '15px', verticalAlign: 'top' }}>
-                  <img src={photo} alt="Profile" width="100" height="100" style={{ borderRadius: '50%', width: '100px', height: '100px', objectFit: 'cover' }} />
+                  <Image src={photo} alt="Profile" width="100" height="100" style={{ borderRadius: '50%', width: '100px', height: '100px', objectFit: 'cover' }} />
                 </td>
               )}
               <td style={{ verticalAlign: 'top' }}>
@@ -162,29 +167,16 @@ export default function SignatureGenerator() {
   const [signatures, setSignatures] = useState<StoredSignatureData[]>([]);
   const [selectedSignatureId, setSelectedSignatureId] = useState<string | null>(null);
 
-  const convertFirebaseUrl = (url: string | null | undefined): string => {
-    if (!url) return "";
-    try {
-      if (url.includes("firebasestorage.googleapis.com")) {
-        const decodedUrl = decodeURIComponent(url);
-        const path = decodedUrl.split('/o/')[1].split('?')[0];
-        // Ensure the path does not start with a leading slash for the new domain
-        const cleanPath = path.startsWith('/') ? path.substring(1) : path;
-        return `https://signatures.agentfire.com/${cleanPath}`;
-      }
-    } catch (e) {
-        console.error("Failed to convert Firebase URL", e);
-        return url; // return original url on error
-    }
-    return url;
-  };
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [isGalleryLoading, setIsGalleryLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState("upload");
 
   const defaultFormValues: SignatureFormData = useMemo(() => ({
       signatureName: "My Signature",
       fullName: user?.displayName || "",
       title: "",
       phoneNumber: "",
-      photoUrl: convertFirebaseUrl(user?.photoURL),
+      photoUrl: user?.photoURL || "",
       ...optionalLinksConfig.reduce((acc, link) => {
         acc[link.id] = false;
         if (link.isCustom) {
@@ -207,25 +199,21 @@ export default function SignatureGenerator() {
     if (!user) return;
     setIsFormLoading(true);
     try {
-      // Query the top-level 'signatures' collection, filtered by the current user's ID
       const signaturesRef = collection(db, "signatures");
       const q = query(signaturesRef, where("userId", "==", user.uid), orderBy("createdAt", "desc"));
       const querySnapshot = await getDocs(q);
-      const fetchedSignatures = querySnapshot.docs.map(doc => {
-        const data = doc.data() as StoredSignatureData;
-        return { ...data, id: doc.id, photoUrl: convertFirebaseUrl(data.photoUrl) };
-      });
+      const fetchedSignatures = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as StoredSignatureData));
       setSignatures(fetchedSignatures);
 
       if (fetchedSignatures.length > 0) {
         const currentSignature = fetchedSignatures[0];
         setSelectedSignatureId(currentSignature.id);
         reset(currentSignature);
-        setProfilePhoto(currentSignature.photoUrl);
+        setProfilePhoto(currentSignature.photoUrl || null);
       } else {
         setSelectedSignatureId(null);
         reset(defaultFormValues);
-        setProfilePhoto(defaultFormValues.photoUrl);
+        setProfilePhoto(defaultFormValues.photoUrl || null);
       }
     } catch (error) {
       console.error("Error fetching signatures:", error);
@@ -251,24 +239,49 @@ export default function SignatureGenerator() {
   useEffect(() => {
     if (photoUrl) {
       setProfilePhoto(photoUrl);
+    } else {
+      setProfilePhoto(null);
     }
   }, [photoUrl]);
+
+  const fetchGalleryImages = useCallback(async () => {
+    if (!user) return;
+    setIsGalleryLoading(true);
+    try {
+        const userPhotosRef = ref(storage, `profile-photos/${user.uid}`);
+        const photoList = await listAll(userPhotosRef);
+        const urls = await Promise.all(photoList.items.map(itemRef => getDownloadURL(itemRef)));
+        setGalleryImages(urls);
+    } catch (error) {
+        console.error("Error fetching gallery images:", error);
+        toast({
+            variant: "destructive",
+            title: "Could not load gallery",
+            description: "There was a problem fetching your uploaded images."
+        });
+    } finally {
+        setIsGalleryLoading(false);
+    }
+  }, [user, toast]);
+  
+  useEffect(() => {
+    if (activeTab === 'gallery') {
+        fetchGalleryImages();
+    }
+  }, [activeTab, fetchGalleryImages]);
+
 
   const handleSelectSignature = (id: string | null) => {
     setSelectedSignatureId(id);
     if (id) {
         const signature = signatures.find(s => s.id === id);
         if (signature) {
-            const transformedSignature = {
-                ...signature,
-                photoUrl: convertFirebaseUrl(signature.photoUrl)
-            }
-            reset(transformedSignature);
-            setProfilePhoto(transformedSignature.photoUrl);
+            reset(signature);
+            setProfilePhoto(signature.photoUrl || null);
         }
     } else { // "Create New" selected
         reset(defaultFormValues);
-        setProfilePhoto(defaultFormValues.photoUrl);
+        setProfilePhoto(defaultFormValues.photoUrl || null);
     }
   }
 
@@ -291,14 +304,17 @@ export default function SignatureGenerator() {
         const storageRef = ref(storage, `profile-photos/${user.uid}/${file.name}`);
         const uploadResult = await uploadBytes(storageRef, file);
         const downloadUrl = await getDownloadURL(uploadResult.ref);
-        const finalUrl = convertFirebaseUrl(downloadUrl);
         
-        setValue("photoUrl", finalUrl, { shouldValidate: true });
-        setProfilePhoto(finalUrl);
+        setValue("photoUrl", downloadUrl, { shouldValidate: true });
+        setProfilePhoto(downloadUrl);
         toast({
           title: "Photo Uploaded!",
           description: "Your new profile photo has been uploaded successfully.",
         });
+        // Refresh gallery if user uploads
+        if(activeTab === 'gallery') {
+            fetchGalleryImages();
+        }
 
     } catch (error) {
         console.error("Error uploading photo:", error);
@@ -313,9 +329,29 @@ export default function SignatureGenerator() {
   };
   
   const handleRemovePhoto = () => {
-    setProfilePhoto(null);
     setValue("photoUrl", "");
   }
+
+  const handleDeletePhoto = async (imageUrl: string) => {
+    try {
+        await deleteImageByUrl(imageUrl);
+        setGalleryImages(prev => prev.filter(url => url !== imageUrl));
+        if (photoUrl === imageUrl) {
+            setValue("photoUrl", "");
+        }
+        toast({
+            title: "Photo Deleted",
+            description: "The image has been permanently removed.",
+        });
+    } catch (error) {
+        console.error("Error deleting photo:", error);
+        toast({
+            variant: "destructive",
+            title: "Delete Failed",
+            description: "Could not delete the photo. It might have already been removed.",
+        });
+    }
+  };
 
   const validateAndToast = async () => {
     const isValid = await trigger();
@@ -337,17 +373,16 @@ export default function SignatureGenerator() {
     
     try {
         let docIdToSelect = selectedSignatureId;
-        // All signatures go to the top-level 'signatures' collection
         const signaturesCollectionRef = collection(db, "signatures");
 
-        if (selectedSignatureId) { // Update existing
+        if (selectedSignatureId) {
             const docRef = doc(signaturesCollectionRef, selectedSignatureId);
             await setDoc(docRef, signatureData, { merge: true });
             toast({
                 title: "Signature Updated!",
                 description: "Your signature has been successfully updated.",
             });
-        } else { // Create new
+        } else {
             const dataToSave = {
                  ...signatureData,
                  userId: user.uid,
@@ -361,7 +396,7 @@ export default function SignatureGenerator() {
                 description: "Your new signature has been saved.",
             });
         }
-        await fetchSignatures(); // Refresh the list for the current user
+        await fetchSignatures();
         if (docIdToSelect) {
             setSelectedSignatureId(docIdToSelect);
         }
@@ -382,7 +417,6 @@ export default function SignatureGenerator() {
     
     setIsDeleting(true);
     try {
-        // Delete from the top-level 'signatures' collection
         const docRef = doc(db, "signatures", selectedSignatureId);
         await deleteDoc(docRef);
         
@@ -390,7 +424,6 @@ export default function SignatureGenerator() {
             title: "Signature Deleted",
             description: "Your signature has been removed.",
         });
-        // After deleting, fetch signatures again. This will reset the form.
         await fetchSignatures(); 
     } catch (error) {
          console.error("Delete failed", error);
@@ -601,22 +634,28 @@ export default function SignatureGenerator() {
             </div>
             <div className="space-y-2">
                 <Label>Profile Photo</Label>
-                 {profilePhoto ? (
+                 {profilePhoto && (
                     <div className="flex items-center gap-4">
-                        <div className="relative">
-                            <img src={profilePhoto} alt="Profile preview" className="h-16 w-16 rounded-full object-cover" />
-                            <Button variant="destructive" size="icon" className="absolute -top-2 -right-2 h-6 w-6 rounded-full" onClick={handleRemovePhoto}><X className="h-4 w-4" /></Button>
+                        <div className="relative group">
+                            <Image src={profilePhoto} alt="Profile preview" className="h-16 w-16 rounded-full object-cover" width={64} height={64} />
+                             <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Button variant="destructive" size="icon" className="h-8 w-8 rounded-full" onClick={handleRemovePhoto}><X className="h-4 w-4" /></Button>
+                            </div>
                         </div>
+                        <p className="text-sm text-muted-foreground">Using selected photo. <br/>Change it below.</p>
                     </div>
-                ) : (
-                  <Tabs defaultValue="upload" className="w-full">
-                    <TabsList className="grid w-full grid-cols-2">
+                )}
+                  <Tabs defaultValue="upload" className="w-full" onValueChange={setActiveTab}>
+                    <TabsList className="grid w-full grid-cols-3">
                       <TabsTrigger value="upload">Upload</TabsTrigger>
+                      <TabsTrigger value="gallery">Gallery</TabsTrigger>
                       <TabsTrigger value="link">From Link</TabsTrigger>
                     </TabsList>
                     <TabsContent value="upload" className="mt-4">
                       <div className="flex items-center gap-4">
-                        <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center"><User className="h-8 w-8 text-muted-foreground"/></div>
+                        <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center border">
+                          {profilePhoto ? <Image src={profilePhoto} alt="Current" width={64} height={64} className="rounded-full object-cover" /> : <User className="h-8 w-8 text-muted-foreground"/>}
+                        </div>
                         <Button asChild variant="outline" disabled={isUploading}>
                             <label htmlFor="photo-upload" className="cursor-pointer">
                                 {isUploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
@@ -625,6 +664,61 @@ export default function SignatureGenerator() {
                             </label>
                         </Button>
                       </div>
+                       <p className="text-xs text-muted-foreground mt-2">Recommended: Square image, PNG or JPG format.</p>
+                    </TabsContent>
+                    <TabsContent value="gallery" className="mt-4">
+                      {isGalleryLoading ? (
+                         <div className="grid grid-cols-3 gap-2">
+                            <Skeleton className="h-24 w-full" />
+                            <Skeleton className="h-24 w-full" />
+                            <Skeleton className="h-24 w-full" />
+                         </div>
+                      ) : galleryImages.length > 0 ? (
+                        <PhotoProvider>
+                            <div className="grid grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-2">
+                                {galleryImages.map((url) => (
+                                    <div key={url} className="relative group aspect-square">
+                                        <Image
+                                            src={url}
+                                            alt="Gallery image"
+                                            width={100}
+                                            height={100}
+                                            className={`w-full h-full object-cover rounded-md cursor-pointer border-2 ${photoUrl === url ? 'border-primary' : 'border-transparent'}`}
+                                            onClick={() => setValue("photoUrl", url, { shouldValidate: true })}
+                                        />
+                                        <div className="absolute inset-0 bg-black/60 rounded-md flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <PhotoView src={url}>
+                                                <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20"><Eye className="h-4 w-4"/></Button>
+                                            </PhotoView>
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild>
+                                                     <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-destructive"><Trash2 className="h-4 w-4"/></Button>
+                                                </AlertDialogTrigger>
+                                                <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                    <AlertDialogTitle>Delete this photo?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        This action cannot be undone. The photo will be permanently deleted from the server.
+                                                    </AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDeletePhoto(url)} variant="destructive">Delete</AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </PhotoProvider>
+                      ) : (
+                        <div className="text-center text-muted-foreground border-2 border-dashed rounded-lg p-8">
+                            <ImageIcon className="mx-auto h-12 w-12" />
+                            <h3 className="mt-2 text-sm font-medium">No images yet</h3>
+                            <p className="mt-1 text-sm">Upload an image in the "Upload" tab to see it here.</p>
+                        </div>
+                      )}
                     </TabsContent>
                     <TabsContent value="link" className="mt-4 space-y-2">
                       <div className="relative">
@@ -633,12 +727,10 @@ export default function SignatureGenerator() {
                           {...register("photoUrl")} 
                           placeholder="https://example.com/photo.png" 
                           className="pl-9"
-                          onBlur={(e) => setValue("photoUrl", convertFirebaseUrl(e.target.value), { shouldValidate: true })}
                         />
                       </div>
                     </TabsContent>
                   </Tabs>
-                )}
                  {errors.photoUrl && <p className="text-sm text-destructive flex items-center gap-1"><AlertCircle className="h-4 w-4" />{errors.photoUrl.message}</p>}
             </div>
           </CardContent>
@@ -745,5 +837,3 @@ export default function SignatureGenerator() {
     </div>
   );
 }
-
-    
