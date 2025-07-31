@@ -162,25 +162,12 @@ export default function SignatureGenerator() {
   const [signatures, setSignatures] = useState<StoredSignatureData[]>([]);
   const [selectedSignatureId, setSelectedSignatureId] = useState<string | null>(null);
 
-  const transformUrl = useCallback((url: string): string => {
-    if (!url) return "";
-    const firebaseStorageBase = "https://firebasestorage.googleapis.com/v0/b/agentfire-signature-blaze.appspot.com/o/";
-    const customDomainBase = "https://signatures.agentfire.com/";
-
-    if (url.startsWith(firebaseStorageBase)) {
-      const pathAndQuery = url.substring(firebaseStorageBase.length);
-      const decodedPath = decodeURIComponent(pathAndQuery.split("?")[0]);
-      return `${customDomainBase}${decodedPath}`;
-    }
-    return url;
-  }, []);
-
   const defaultFormValues: SignatureFormData = useMemo(() => ({
       signatureName: "My Signature",
       fullName: user?.displayName || "",
       title: "",
       phoneNumber: "",
-      photoUrl: transformUrl(user?.photoURL || ""),
+      photoUrl: user?.photoURL || "",
       ...optionalLinksConfig.reduce((acc, link) => {
         acc[link.id] = false;
         if (link.isCustom) {
@@ -188,7 +175,7 @@ export default function SignatureGenerator() {
         }
         return acc;
       }, {} as Record<string, any>),
-  }), [user, transformUrl]);
+  }), [user]);
 
   const { register, control, watch, formState: { errors }, trigger, setValue, reset } = useForm<SignatureFormData>({
     resolver: zodResolver(schema),
@@ -208,7 +195,7 @@ export default function SignatureGenerator() {
       const querySnapshot = await getDocs(q);
       const fetchedSignatures = querySnapshot.docs.map(doc => {
         const data = doc.data() as StoredSignatureData;
-        return { ...data, id: doc.id, photoUrl: transformUrl(data.photoUrl) };
+        return { ...data, id: doc.id };
       });
       setSignatures(fetchedSignatures);
 
@@ -232,7 +219,7 @@ export default function SignatureGenerator() {
     } finally {
       setIsFormLoading(false);
     }
-  }, [user, reset, toast, defaultFormValues, transformUrl]);
+  }, [user, reset, toast, defaultFormValues]);
 
   useEffect(() => {
     if (user && !authLoading) {
@@ -283,10 +270,8 @@ export default function SignatureGenerator() {
         const uploadResult = await uploadBytes(storageRef, file);
         const downloadUrl = await getDownloadURL(uploadResult.ref);
         
-        const finalUrl = transformUrl(downloadUrl);
-
-        setValue("photoUrl", finalUrl, { shouldValidate: true });
-        setProfilePhoto(finalUrl);
+        setValue("photoUrl", downloadUrl, { shouldValidate: true });
+        setProfilePhoto(downloadUrl);
         toast({
           title: "Photo Uploaded!",
           description: "Your new profile photo has been uploaded successfully.",
@@ -615,7 +600,7 @@ export default function SignatureGenerator() {
                           {...register("photoUrl")} 
                           placeholder="https://example.com/photo.png" 
                           className="pl-9"
-                          onBlur={(e) => setValue("photoUrl", transformUrl(e.target.value), { shouldValidate: true })}
+                          onBlur={(e) => setValue("photoUrl", e.target.value, { shouldValidate: true })}
                         />
                       </div>
                     </TabsContent>
