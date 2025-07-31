@@ -57,7 +57,7 @@ const schema = z.object({
 type SignatureFormData = z.infer<typeof schema>;
 
 // Add id and timestamp to the type for local state management
-type StoredSignatureData = SignatureFormData & { id: string; createdAt?: any; userId?: string; userDisplayName?: string };
+type StoredSignatureData = SignatureFormData & { id: string; createdAt?: any; };
 
 const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureFormData>, photo: string | null }) => {
     const inlineLinksIds = ["demo", "booking", "support"];
@@ -198,8 +198,8 @@ export default function SignatureGenerator() {
     if (!user) return;
     setIsFormLoading(true);
     try {
-      const signaturesRef = collection(db, "signatures");
-      const q = query(signaturesRef, where("userId", "==", user.uid), orderBy("createdAt", "desc"));
+      const signaturesRef = collection(db, "users", user.uid, "signatures");
+      const q = query(signaturesRef, orderBy("createdAt", "desc"));
       const querySnapshot = await getDocs(q);
       const fetchedSignatures = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as StoredSignatureData));
       setSignatures(fetchedSignatures);
@@ -374,7 +374,7 @@ export default function SignatureGenerator() {
     
     try {
         let docIdToSelect = selectedSignatureId;
-        const signaturesCollectionRef = collection(db, "signatures");
+        const signaturesCollectionRef = collection(db, "users", user.uid, "signatures");
 
         if (selectedSignatureId) {
             const docRef = doc(signaturesCollectionRef, selectedSignatureId);
@@ -386,8 +386,6 @@ export default function SignatureGenerator() {
         } else {
             const dataToSave = {
                  ...signatureData,
-                 userId: user.uid,
-                 userDisplayName: user.displayName || 'N/A',
                  createdAt: serverTimestamp() 
             };
             const newDocRef = await addDoc(signaturesCollectionRef, dataToSave);
@@ -418,7 +416,7 @@ export default function SignatureGenerator() {
     
     setIsDeleting(true);
     try {
-        const docRef = doc(db, "signatures", selectedSignatureId);
+        const docRef = doc(db, "users", user.uid, "signatures", selectedSignatureId);
         await deleteDoc(docRef);
         
         toast({
@@ -679,7 +677,7 @@ export default function SignatureGenerator() {
                       ) : galleryImages.length > 0 ? (
                         <div className="grid grid-cols-5 gap-2 max-h-72 overflow-y-auto pr-2">
                             {galleryImages.map((url) => (
-                                <div key={url} className="relative group aspect-square">
+                                <div key={url} className="relative group aspect-square" onClick={() => setValue("photoUrl", url, { shouldValidate: true })}>
                                     <Image
                                         src={url}
                                         alt="Gallery image"
@@ -690,12 +688,11 @@ export default function SignatureGenerator() {
                                             ? 'border-primary' 
                                             : 'border-transparent grayscale opacity-60 hover:opacity-100 hover:grayscale-0'
                                         )}
-                                        onClick={() => setValue("photoUrl", url, { shouldValidate: true })}
                                     />
-                                    <div className="absolute inset-0 bg-black/60 rounded-md flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <div className="absolute inset-0 bg-black/60 rounded-md flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                                         <AlertDialog>
                                             <AlertDialogTrigger asChild>
-                                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-destructive"><Trash2 className="h-4 w-4"/></Button>
+                                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-destructive pointer-events-auto" onClick={(e) => e.stopPropagation()}><Trash2 className="h-4 w-4"/></Button>
                                             </AlertDialogTrigger>
                                             <AlertDialogContent>
                                                 <AlertDialogHeader>
@@ -839,3 +836,5 @@ export default function SignatureGenerator() {
     </div>
   );
 }
+
+    
