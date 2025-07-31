@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import GmailInstructions from "./gmail-instructions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { auth, db, storage } from "@/lib/firebase/firebase";
-import { collection, doc, setDoc, getDocs, deleteDoc, addDoc, serverTimestamp, query, orderBy } from "firebase/firestore";
+import { collection, doc, setDoc, getDocs, deleteDoc, addDoc, serverTimestamp, query, orderBy, where } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
@@ -53,7 +53,7 @@ const schema = z.object({
 type SignatureFormData = z.infer<typeof schema>;
 
 // Add id and timestamp to the type for local state management
-type StoredSignatureData = SignatureFormData & { id: string; createdAt?: any };
+type StoredSignatureData = SignatureFormData & { id: string; createdAt?: any; userId?: string; userDisplayName?: string };
 
 const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureFormData>, photo: string | null }) => {
     const inlineLinksIds = ["demo", "booking", "support"];
@@ -168,7 +168,9 @@ export default function SignatureGenerator() {
       if (url.includes("firebasestorage.googleapis.com")) {
         const decodedUrl = decodeURIComponent(url);
         const path = decodedUrl.split('/o/')[1].split('?')[0];
-        return `https://signatures.agentfire.com/${path}`;
+        // Ensure the path does not start with a leading slash for the new domain
+        const cleanPath = path.startsWith('/') ? path.substring(1) : path;
+        return `https://signatures.agentfire.com/${cleanPath}`;
       }
     } catch (e) {
         console.error("Failed to convert Firebase URL", e);
@@ -205,8 +207,9 @@ export default function SignatureGenerator() {
     if (!user) return;
     setIsFormLoading(true);
     try {
-      const signaturesRef = collection(db, "users", user.uid, "signatures");
-      const q = query(signaturesRef, orderBy("createdAt", "desc"));
+      // Query the top-level 'signatures' collection, filtered by the current user's ID
+      const signaturesRef = collection(db, "signatures");
+      const q = query(signaturesRef, where("userId", "==", user.uid), orderBy("createdAt", "desc"));
       const querySnapshot = await getDocs(q);
       const fetchedSignatures = querySnapshot.docs.map(doc => {
         const data = doc.data() as StoredSignatureData;
@@ -302,7 +305,7 @@ export default function SignatureGenerator() {
         toast({
             variant: "destructive",
             title: "Upload Failed",
-            description: "Could not upload your photo. Please check storage rules and try again.",
+            description: "Could not upload your photo. Please try again.",
         });
     } finally {
         setIsUploading(false);
@@ -327,30 +330,38 @@ export default function SignatureGenerator() {
   }
   
   const handleSaveSignature = async () => {
-    if (!user || !await validateAndToast()) return;
+    if (!user || !(await validateAndToast())) return;
 
     setIsSaving(true);
     const signatureData = watch();
     
     try {
         let docIdToSelect = selectedSignatureId;
+        // All signatures go to the top-level 'signatures' collection
+        const signaturesCollectionRef = collection(db, "signatures");
+
         if (selectedSignatureId) { // Update existing
-            const docRef = doc(db, "users", user.uid, "signatures", selectedSignatureId);
+            const docRef = doc(signaturesCollectionRef, selectedSignatureId);
             await setDoc(docRef, signatureData, { merge: true });
             toast({
                 title: "Signature Updated!",
                 description: "Your signature has been successfully updated.",
             });
         } else { // Create new
-            const collectionRef = collection(db, "users", user.uid, "signatures");
-            const newDocRef = await addDoc(collectionRef, { ...signatureData, createdAt: serverTimestamp() });
+            const dataToSave = {
+                 ...signatureData,
+                 userId: user.uid,
+                 userDisplayName: user.displayName || 'N/A',
+                 createdAt: serverTimestamp() 
+            };
+            const newDocRef = await addDoc(signaturesCollectionRef, dataToSave);
             docIdToSelect = newDocRef.id;
              toast({
                 title: "Signature Saved!",
                 description: "Your new signature has been saved.",
             });
         }
-        await fetchSignatures(); // Refresh the list
+        await fetchSignatures(); // Refresh the list for the current user
         if (docIdToSelect) {
             setSelectedSignatureId(docIdToSelect);
         }
@@ -371,14 +382,15 @@ export default function SignatureGenerator() {
     
     setIsDeleting(true);
     try {
-        const docRef = doc(db, "users", user.uid, "signatures", selectedSignatureId);
+        // Delete from the top-level 'signatures' collection
+        const docRef = doc(db, "signatures", selectedSignatureId);
         await deleteDoc(docRef);
         
         toast({
             title: "Signature Deleted",
             description: "Your signature has been removed.",
         });
-        // After deleting, fetch signatures again. This will reset the form to the first available signature or to the 'new' state.
+        // After deleting, fetch signatures again. This will reset the form.
         await fetchSignatures(); 
     } catch (error) {
          console.error("Delete failed", error);
@@ -399,7 +411,8 @@ export default function SignatureGenerator() {
       const rawHtml = signaturePreviewRef.current.innerHTML;
       
       try {
-        const blob = new Blob([rawHtml], { type: "text/html" });
+        const sanitizedResult = await getSanitizedHtml(rawHtml);
+        const blob = new Blob([sanitizedResult], { type: "text/html" });
         const clipboardItem = new ClipboardItem({ "text/html": blob });
         await navigator.clipboard.write([clipboardItem]);
 
@@ -409,7 +422,6 @@ export default function SignatureGenerator() {
         });
       } catch (err) {
         console.warn("Clipboard API failed, trying fallback:", err);
-
         const tempEl = document.createElement("div");
         tempEl.style.position = 'absolute';
         tempEl.style.left = '-9999px';
@@ -454,7 +466,8 @@ export default function SignatureGenerator() {
     if (signaturePreviewRef.current) {
       const rawHtml = signaturePreviewRef.current.innerHTML;
       try {
-        await navigator.clipboard.writeText(rawHtml);
+        const sanitizedResult = await getSanitizedHtml(rawHtml);
+        await navigator.clipboard.writeText(sanitizedResult);
         toast({
           title: "Source Code Copied!",
           description: "The signature's HTML source is on your clipboard.",
@@ -732,3 +745,5 @@ export default function SignatureGenerator() {
     </div>
   );
 }
+
+    
