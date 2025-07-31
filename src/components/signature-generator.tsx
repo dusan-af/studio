@@ -26,7 +26,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { getSanitizedHtml } from "@/app/actions";
 import { deleteImageByUrl } from "@/lib/firebase/storage";
-import { PhotoProvider, PhotoView } from 'react-photo-view';
 import 'react-photo-view/dist/react-photo-view.css';
 
 
@@ -350,6 +349,8 @@ export default function SignatureGenerator() {
             title: "Delete Failed",
             description: "Could not delete the photo. It might have already been removed.",
         });
+    } finally {
+        
     }
   };
 
@@ -668,50 +669,50 @@ export default function SignatureGenerator() {
                     </TabsContent>
                     <TabsContent value="gallery" className="mt-4">
                       {isGalleryLoading ? (
-                         <div className="grid grid-cols-3 gap-2">
-                            <Skeleton className="h-24 w-full" />
-                            <Skeleton className="h-24 w-full" />
-                            <Skeleton className="h-24 w-full" />
+                         <div className="grid grid-cols-4 gap-2">
+                            <Skeleton className="h-20 w-full" />
+                            <Skeleton className="h-20 w-full" />
+                            <Skeleton className="h-20 w-full" />
+                            <Skeleton className="h-20 w-full" />
                          </div>
                       ) : galleryImages.length > 0 ? (
-                        <PhotoProvider>
-                            <div className="grid grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-2">
-                                {galleryImages.map((url) => (
-                                    <div key={url} className="relative group aspect-square">
-                                        <Image
-                                            src={url}
-                                            alt="Gallery image"
-                                            width={100}
-                                            height={100}
-                                            className={`w-full h-full object-cover rounded-md cursor-pointer border-2 ${photoUrl === url ? 'border-primary' : 'border-transparent'}`}
-                                            onClick={() => setValue("photoUrl", url, { shouldValidate: true })}
-                                        />
-                                        <div className="absolute inset-0 bg-black/60 rounded-md flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <PhotoView src={url}>
-                                                <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20"><Eye className="h-4 w-4"/></Button>
-                                            </PhotoView>
-                                            <AlertDialog>
-                                                <AlertDialogTrigger asChild>
-                                                     <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-destructive"><Trash2 className="h-4 w-4"/></Button>
-                                                </AlertDialogTrigger>
-                                                <AlertDialogContent>
-                                                    <AlertDialogHeader>
-                                                    <AlertDialogTitle>Delete this photo?</AlertDialogTitle>
-                                                    <AlertDialogDescription>
-                                                        This action cannot be undone. The photo will be permanently deleted from the server.
-                                                    </AlertDialogDescription>
-                                                    </AlertDialogHeader>
-                                                    <AlertDialogFooter>
-                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => handleDeletePhoto(url)} variant="destructive">Delete</AlertDialogAction>
-                                                    </AlertDialogFooter>
-                                                </AlertDialogContent>
-                                            </AlertDialog>
-                                        </div>
+                        <div className="grid grid-cols-4 gap-2 max-h-72 overflow-y-auto pr-2">
+                            {galleryImages.map((url) => (
+                                <div key={url} className="relative group aspect-square">
+                                    <Image
+                                        src={url}
+                                        alt="Gallery image"
+                                        width={80}
+                                        height={80}
+                                        className={`w-full h-full object-cover rounded-md cursor-pointer border-2 transition-all ${
+                                            photoUrl === url 
+                                            ? 'border-primary' 
+                                            : 'border-transparent grayscale opacity-60 hover:opacity-100 hover:grayscale-0'
+                                        }`}
+                                        onClick={() => setValue("photoUrl", url, { shouldValidate: true })}
+                                    />
+                                    <div className="absolute inset-0 bg-black/60 rounded-md flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-destructive"><Trash2 className="h-4 w-4"/></Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                <AlertDialogTitle>Delete this photo?</AlertDialogTitle>
+                                                <AlertDialogDescription>
+                                                    This action cannot be undone. The photo will be permanently deleted from the server.
+                                                </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction onClick={() => handleDeletePhoto(url)} variant="destructive">Delete</AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
                                     </div>
-                                ))}
-                            </div>
-                        </PhotoProvider>
+                                </div>
+                            ))}
+                        </div>
                       ) : (
                         <div className="text-center text-muted-foreground border-2 border-dashed rounded-lg p-8">
                             <ImageIcon className="mx-auto h-12 w-12" />
@@ -837,3 +838,5 @@ export default function SignatureGenerator() {
     </div>
   );
 }
+
+    
