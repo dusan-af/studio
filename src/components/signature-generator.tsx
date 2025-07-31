@@ -98,11 +98,12 @@ const SignaturePreview = React.memo(({ data, photo }: { data: Partial<SignatureF
                             <td style={{ fontSize: '13px', color: '#5F5F5F', lineHeight: '1.6' }}>
                                 {activeInlineLinks.map((link, index) => {
                                     const url = link.isCustom ? data[`${link.id}Url` as keyof SignatureFormData] : link.defaultUrl;
+                                    const text = link.id === 'demo' ? link.text.replace(' (SDRs only)', '') : link.text;
                                     return (
                                         <React.Fragment key={link.id}>
                                             <span style={{ marginRight: '5px' }}>{link.emoji}</span>
                                             <a href={url as string} style={{ color: '#29ABE2', textDecoration: 'none !important', fontWeight: 'normal' }}>
-                                                <span style={{ color: '#29ABE2', textDecoration: 'none !important' }}>{link.text}</span>
+                                                <span style={{ color: '#29ABE2', textDecoration: 'none !important' }}>{text}</span>
                                             </a>
                                             {index < activeInlineLinks.length - 1 && <span style={{ margin: '0 5px', color: '#CCCCCC' }}>|</span>}
                                         </React.Fragment>
@@ -710,4 +711,5 @@ export default function SignatureGenerator() {
     
 
     
+
 
