@@ -30,7 +30,6 @@ export default function Login() {
       // will update the user state, and the logic in page.tsx will
       // handle the redirect to the dashboard.
     } catch (error: any) {
-        console.error("Popup Sign-In Error", error);
         
         let title = "Login Failed";
         let description = "An unexpected error occurred during sign-in. Please try again.";
