@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut, PlusCircle, Phone, Loader2, ImageIcon, Eye } from "lucide-react";
+import { Copy, Upload, X, User, Briefcase, Link as LinkIcon, AlertCircle, Code, Save, Trash2, LogOut, PlusCircle, Phone, Loader2, ImageIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import GmailInstructions from "./gmail-instructions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -31,12 +31,12 @@ import { cn } from "@/lib/utils";
 
 const optionalLinksConfig = [
   { id: "referral", emoji: "👉", text: "Refer a Friend, Get a Free Month!", defaultUrl: "https://agentfire.com/referral-program/", isCustom: false },
-  { id: "blueprint", emoji: "🔥", text: "The Ultimate 21-Point Website Blueprint", defaultUrl: "https://agentfire.com/blueprint/", isCustom: false },
+  { id: "blueprint", emoji: "🔥", text: "Get The Ultimate 21-Point Website Blueprint", defaultUrl: "https://agentfire.com/blueprint/", isCustom: false },
   { id: "demo", emoji: "📆", text: "Book a Demo (SDRs only)", isCustom: true, placeholder: "Your Calendly URL" },
   { id: "booking", emoji: "📆", text: "Book Time With Me", isCustom: true, placeholder: "Your Calendly URL" },
-  { id: "support", emoji: "🛟", text: "Get Support", defaultUrl: "mailto:support@agentfire.com", isCustom: false },
+  { id: "support", emoji: "🎟️", text: "Open a Support Ticket", defaultUrl: "mailto:support@agentfire.com", isCustom: false },
   { id: "officeHours", emoji: "🏫", text: "Attend Our Weekly Office Hours", defaultUrl: "https://agentfire.com/office-hours/", isCustom: false },
-  { id: "tribe", emoji: "🌟", text: "Tribe: Killer Real Estate Strategies", defaultUrl: "https://tribe.realestate", isCustom: false },
+  { id: "tribe", emoji: "📩", text: "Join TRIBE: Our TOP Weekly Strategies & Case Studies", defaultUrl: "https://tribe.realestate", isCustom: false },
 ];
 
 const schema = z.object({
@@ -681,15 +681,16 @@ export default function SignatureGenerator() {
                                     <Image
                                         src={url}
                                         alt="Gallery image"
-                                        layout="fill"
+                                        width="80"
+                                        height="80"
                                         className={cn(
-                                            'object-cover rounded-md cursor-pointer border-2 transition-all',
+                                            'object-cover w-full h-full rounded-md cursor-pointer border-2 transition-all',
                                             photoUrl === url 
                                             ? 'border-primary' 
                                             : 'border-transparent grayscale opacity-60 hover:opacity-100 hover:grayscale-0'
                                         )}
                                     />
-                                    <div className="absolute inset-0 bg-black/60 rounded-md flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                                    <div className="absolute inset-0 bg-black/60 rounded-md flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                         <AlertDialog>
                                             <AlertDialogTrigger asChild>
                                                     <Button variant="ghost" size="icon" className="h-7 w-7 text-white hover:bg-white/20 hover:text-destructive pointer-events-auto" onClick={(e) => e.stopPropagation()}><Trash2 className="h-4 w-4"/></Button>
@@ -836,5 +837,3 @@ export default function SignatureGenerator() {
     </div>
   );
 }
-
-    
