@@ -451,7 +451,7 @@ export default function SignatureGenerator() {
           description: "Your new email signature is on your clipboard.",
         });
       } catch (err) {
-        console.warn("Clipboard API failed, trying fallback:", err);
+        // Fallback for browsers that don't support ClipboardItem
         const tempEl = document.createElement("div");
         tempEl.style.position = 'absolute';
         tempEl.style.left = '-9999px';
