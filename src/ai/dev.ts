@@ -1,4 +1,4 @@
 import { config } from 'dotenv';
 config();
 
-import '@/ai/flows/sanitize-html.ts';
+// The sanitize-html flow was removed to improve performance.

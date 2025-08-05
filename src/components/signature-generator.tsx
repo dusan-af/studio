@@ -24,7 +24,6 @@ import { useAuth } from "@/context/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { getSanitizedHtml } from "@/app/actions";
 import { deleteImageByUrl } from "@/lib/firebase/storage";
 import { cn } from "@/lib/utils";
 
@@ -443,8 +442,7 @@ export default function SignatureGenerator() {
       const rawHtml = signaturePreviewRef.current.innerHTML;
       
       try {
-        const sanitizedResult = await getSanitizedHtml(rawHtml);
-        const blob = new Blob([sanitizedResult], { type: "text/html" });
+        const blob = new Blob([rawHtml], { type: "text/html" });
         const clipboardItem = new ClipboardItem({ "text/html": blob });
         await navigator.clipboard.write([clipboardItem]);
 
@@ -498,8 +496,7 @@ export default function SignatureGenerator() {
     if (signaturePreviewRef.current) {
       const rawHtml = signaturePreviewRef.current.innerHTML;
       try {
-        const sanitizedResult = await getSanitizedHtml(rawHtml);
-        await navigator.clipboard.writeText(sanitizedResult);
+        await navigator.clipboard.writeText(rawHtml);
         toast({
           title: "Source Code Copied!",
           description: "The signature's HTML source is on your clipboard.",
@@ -837,3 +834,5 @@ export default function SignatureGenerator() {
     </div>
   );
 }
+
+    
